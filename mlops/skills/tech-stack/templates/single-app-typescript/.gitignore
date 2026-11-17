@@ -1,0 +1,16 @@
+# Node and Next.js
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Secrets: only the list of names is committed
+.env*
+!.env.example
+
+# Machine
+.DS_Store
+.vscode/
+.vercel/

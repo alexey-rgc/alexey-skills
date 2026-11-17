@@ -1,0 +1,246 @@
+---
+name: tech-stack
+description: >-
+  The default technical stack and repository layout for MLOps projects. Use when choosing or
+  proposing a language, framework, database, host, job runner, GPU provider, model provider or
+  library for new work, when starting or laying out a new repository (it carries copy-ready
+  templates for a monorepo, a single-app repository and a one-off), or when a design names a
+  product. It says which product to reach for, when, how the repository is laid out, and what
+  is not used.
+---
+
+# Tech stack
+
+## The need picks the pieces
+
+A project carries only what its needs call for.
+
+| The project needs | Reach for |
+| --- | --- |
+| A web app people use | Next.js (App Router) on Vercel, Tailwind 4, shadcn-compatible components |
+| Pages people only read | A static site: plain HTML, CSS and a little JavaScript on Vercel, no Next.js |
+| A desktop app | Tauri 2 in `apps/desktop` (Vite and React front end, thin Rust shell) |
+| A phone app | Expo with EAS in `apps/mobile`, or the web app installed as a PWA |
+| A database, sign-in, stored files, live updates | Supabase: Postgres, Auth, Storage, Realtime, row-level security |
+| Work made of separate steps that are tracked and run on their own | Trigger.dev, one task per step |
+| Python | uv with one workspace and one lockfile; ruff and pytest; Python newer than 3.12.6 (3.11 for code run as a task step) |
+| GPU work | A service on its own GPU host, over HTTPS behind a bearer token, driven by a Trigger.dev task |
+| Training and evaluation metrics | TensorBoard |
+| Large or loosely structured data that needs quick access | Parquet files read through DuckDB |
+| A command line | Typer with Rich for a simple one; TypeScript when it is a product of its own |
+| To call a hosted model | The Vercel AI SDK through OpenRouter, in one package (`packages/ai`), limits set in code |
+| Agents with memory, approvals, several agents, or live scoring | Mastra, and only then |
+| A record of model calls | Langfuse Cloud (EU), opt-in |
+
+## Every project, whatever it is
+
+| What | Rule |
+| --- | --- |
+| Package manager and runtime | pnpm 11 and Node 24, pinned exactly |
+| Versions | Every dependency at one exact version; a monthly pull request moves them |
+| Repository | One GitHub repository. Every change reaches `main` through a pull request. Every platform deploys from GitHub; nobody deploys by hand |
+| Checks on every pull request | Type checks, Biome, Vitest; Playwright with a web app; ruff and pytest with Python |
+| Secrets and variables | Platforms hold the values. Env files sit at the repository root only: `.env.example` (names, committed) and the ignored `.env.local`, `.env.preview`, `.env.staging`, `.env.live`. A pre-commit scan catches credentials |
+| Project record | `rgc-engineering.yaml` at the root. A choice that differs per project (the GPU provider, for one) goes under `choices` |
+
+## Layout
+
+The size of the work picks the layout.
+
+| The repository is | Layout |
+| --- | --- |
+| A one-off: single use or a single need | One `src/` and one `scripts/` at the root. No `apps/`, no `packages/` |
+| One app, Python or TypeScript, and nothing beside it | The app at the root with one entry point. TypeScript: the Next.js app, shared code in `lib/`. Python: one package under `src/<name>/`. `scripts/` beside it for what is run by hand |
+| Several programs that run on different servers or in different places, for different purposes | A monorepo of `apps/`, `sidecars/` and `packages/`, below |
+
+### The monorepo
+
+Rough shape for an MLOps project, which typically needs a web app to watch and control runs, a
+command line, a pipeline of tracked steps, GPU training, GPU inference, and a served model. A
+project keeps only the folders it needs.
+
+```
+<project>/
+├── apps/                 what people use: one entry point each
+│   ├── web/              Next.js: watch runs, start and stop them, review results
+│   └── cli/              the command line
+├── sidecars/             everything deployed outside Vercel: one entry point each
+│   ├── trigger/          Trigger.dev tasks: one per pipeline step, the GPU host
+│   │                     power-on and power-off, the watchdog
+│   ├── pipeline/         Python stage code that the tasks run as steps
+│   ├── gpu-train/        training and fine-tuning service on the GPU host
+│   ├── gpu-infer/        batch embedding and prediction, or a self-hosted model,
+│   │                     on the GPU host
+│   └── serve/            serves a trained model over HTTP
+├── packages/             shared code: no entry points
+│   ├── db/               the Supabase clients (TypeScript, and Python in python/)
+│   ├── ai/               hosted model calls through OpenRouter
+│   ├── contracts/        record shapes shared by Python and TypeScript
+│   ├── config/           loads config/ into typed records
+│   ├── storage/          Parquet files, checkpoints and artifacts in buckets
+│   ├── logging/          events, the TensorBoard sink
+│   └── gpu/              host power, health checks, the provider clients
+├── supabase/             migrations
+├── config/               policy as YAML
+├── experiments/          one folder per experiment
+├── tests/
+├── package.json  pnpm-workspace.yaml  turbo.json
+├── pyproject.toml  uv.lock
+└── rgc-engineering.yaml
+```
+
+- Turborepo runs the workspace. pnpm holds the TypeScript members, one uv workspace holds the
+  Python members.
+- **One entry point per app and per sidecar.** A second entry point is a second app.
+- `apps/` is for what people use. Anything deployed outside Vercel is a sidecar: Trigger.dev's
+  tasks, Python that runs, a service of its own, a GPU service.
+- Each Python sidecar has a `pyproject.toml` and a two-line `package.json` whose scripts call
+  `uv run`, so Turborepo can run it. Python that several programs import lives in `packages/`.
+- Each sidecar carries its description: where it deploys, how it starts, whether it runs
+  locally, and its health check.
+- Supabase migrations live in the root `supabase/`, not in a package.
+
+### Starting a repository
+
+`templates/`, beside this file, holds one ready-to-copy starting point per layout. Copy the
+folder's contents, hidden files included, into the new repository, then follow the `README.md`
+that comes with it.
+
+| Layout | Template | What it holds |
+| --- | --- | --- |
+| One-off | `templates/one-off/` | A short `src/`, an empty `scripts/`, uv. Its `.gitignore` leaves out only what tools create: everything else in the repository is committed |
+| One Python app | `templates/single-app-python/` | One package under `src/` with one entry point, a test, an empty `scripts/`, uv, ruff, pytest |
+| One TypeScript app | `templates/single-app-typescript/` | The root files that go around a Next.js app made with `create-next-app`, and an empty `scripts/` |
+| Monorepo | `templates/monorepo/` | The tree above: root configuration for pnpm, Turborepo, Biome and uv, a described folder for every app, sidecar and package, and one worked Python sidecar (`sidecars/pipeline/`) to copy the pattern from |
+
+```bash
+cp -R <this skill's folder>/templates/monorepo/. <new repository>/
+```
+
+The `/.` at the end of the source copies the hidden files too (`.gitignore`, `.env.example`).
+After copying, rename the placeholders the template's `README.md` lists, delete the folders
+the project does not need, and commit the lockfiles the first install writes.
+
+## Where a piece of work runs
+
+Try these in order and take the first that can carry the work. Each costs more than the one
+before it.
+
+1. **In the app**: a Server Action, `after()` for a side effect that may be lost, Vercel Cron for
+   a small schedule that is safe to run twice.
+2. **In a Trigger.dev task.** This is the standard for any work made of separate steps that need
+   to be tracked and run on their own. The same task runs locally or on a hosted VM. Use one
+   when the work may approach the function time limit, must survive a crash or a deploy, waits
+   on a person or a webhook, needs Python or native binaries or more than 2 vCPU or 4 GB, needs
+   concurrency control, is watched by users, or costs money if it runs twice.
+3. **In a task with extra code**: Python run as a step of the task through Trigger.dev's Python
+   extension. Nothing more to host. Deployed, that code runs on Python 3.11 (see Python below).
+4. **A service of its own**: only for a process that must run all the time.
+5. **A GPU host**, under the rules below.
+
+A simple pipeline that does not need its steps tracked may run from its own command line,
+without Trigger.dev. It still records its metrics in TensorBoard.
+
+## GPU work
+
+- **Provider.** A per-project choice, recorded under `choices` in `rgc-engineering.yaml`.
+  Depending on availability it is currently Nebius or Scaleway.
+- **Calls.** Each GPU service is its own sidecar, reached over HTTPS behind a bearer token. No
+  SSH tunnel from a task to the host. This holds for long training on several GPUs too.
+- **Power.** The task that powers a host on owns it and powers it off when its job ends. A
+  scheduled watchdog task powers off any host with no live job and cleans up orphaned jobs. A
+  model the app calls is served in a set window, opened and closed by a scheduled task.
+- **Spend.** Every action that costs money sits behind an explicit switch that is off by
+  default.
+- **Progress.** A job that can run over about 15 minutes writes its progress to database rows.
+  Shorter jobs stream.
+- **Checkpoints and backups.** Every GPU job saves its training state at regular intervals
+  (weights, optimiser, schedule, step, and whatever else a resume needs) and copies it off the
+  host to a bucket. A run must survive a crash, or the host being reclaimed or wiped, and
+  resume from its last checkpoint instead of starting again.
+
+## Data
+
+### Where data lives
+
+- **Postgres, in Supabase**, for tabular, structured data: what people read and edit, run and
+  job state, progress.
+- **Parquet read through DuckDB** for data that is less structured and needs quick access:
+  large derived tables, rankings, embeddings.
+- **Files go in Supabase Storage first**, through its S3-compatible buckets: Parquet files,
+  checkpoints, artifacts.
+
+### Access
+
+- Every read and write of a row goes through a Supabase client, as an identity that Supabase
+  Auth issued or with a Supabase key. No Postgres connection string in application code and no
+  direct connection to the rows.
+- Sign-in is Supabase Auth.
+- Row-level security is on for every table. The browser reads and writes rows directly, as the
+  signed-in user. Anything that needs a secret or a check goes through a Server Action.
+- Code with no user behind it (a task, a Python step, a GPU service) uses the Supabase client
+  with the secret key, in server-only files. An import check keeps that client out of anything
+  shipped to a browser.
+- Keys are the publishable and the secret key, never the legacy `anon` and `service_role`.
+- The clients live in `packages/db`, each with a stated identity: browser session, Next.js
+  server session, Node, the service client, and Python in `packages/db/python`.
+- Roles live in the app's own `access` schema (`access.user_roles`, one role per person),
+  never in the auth provider's schema. The `frontend` skill has the migration and the policies.
+- In the browser: one hook per model on SWR with Supabase Cache Helpers, and a separate
+  `use<Model>Actions` hook for writes.
+- A schema change is a migration file merged through GitHub. That is the only path that
+  touches Postgres directly.
+- Local development uses a Supabase stack of your own, through Supbuddy. `.env.local` never
+  points at a hosted project.
+
+## Python
+
+- **Version**: newer than 3.12.6 (`requires-python = ">3.12.6"`).
+- **The one exception: Python run as a step of a Trigger.dev task.** Deployed, it runs on the
+  Python that Trigger.dev's Python extension installs in the task image. That is Debian 12's
+  `python3`, which is 3.11, and the extension has no setting for the version (read in its source
+  at 4.7.3 and 4.8.5; check again when Trigger.dev is upgraded). So step code is written for
+  3.11: `requires-python = ">=3.11"` and ruff's `target-version = "py311"`. Locally it still
+  runs on the workspace's Python. Work that needs a newer Python runs as a service of its own
+  and the task calls it.
+- **Tooling**: uv, ruff, pytest.
+- **Model and data libraries**, the primary set: PyTorch, sentence-transformers, scikit-learn,
+  Optuna, pandas, NumPy, PyArrow. When the work needs another library, propose it and say what
+  it adds.
+- **HTTP services** (a GPU service, a served model): FastAPI with uvicorn.
+
+## The command line
+
+Pick by how much the command line matters to the project.
+
+- **A simple pipeline** that needs little from its command line: Typer with Rich, in Python,
+  beside the pipeline code. Keep it thin.
+- **A command line that is a product of its own**, used heavily to control the application
+  beside a web app or other entry points: write it in TypeScript in `apps/cli`, on the same
+  packages as the web app.
+
+## Tracking and watching
+
+- **Metrics of training and evaluation**: TensorBoard, in every ML pipeline, with or without
+  Trigger.dev.
+- **Runs and their steps**: the Trigger.dev dashboard.
+- **The apps**: the Vercel dashboard first. Sentry once a project serves clients. Better Stack
+  is opt-in.
+
+## Not used, and what is used instead
+
+| Not this | Use |
+| --- | --- |
+| Vercel Workflows, Inngest, BullMQ | Trigger.dev |
+| npm, Yarn, Bun | pnpm 11 |
+| ESLint with Prettier; Jest (kept only in `apps/mobile`); Cypress | Biome; Vitest; Playwright |
+| A GPU server that stays on; an SSH tunnel from a task to the GPU host | A host on only for a job or a serving window, reached over HTTPS |
+| A schema change by hand in a dashboard, or pushed from a laptop | A migration file merged through GitHub |
+| Supabase's legacy `anon` and `service_role` keys | The publishable and secret keys |
+| Poetry, pip with venv | uv |
+| Prisma, Drizzle, or a Postgres connection string in application code | The Supabase clients in `packages/db` |
+| Clerk, Auth0, Auth.js, Better Auth | Supabase Auth |
+| TanStack Query | SWR with Supabase Cache Helpers |
+| A provider's own SDK, LangChain, Vercel AI Gateway, LiteLLM | The AI SDK through OpenRouter. A direct call only for a provider-only API, a self-hosted model or embeddings |
+| Electron; native Swift or Kotlin | Tauri 2; Expo |
+| A shared hosted development database | A local stack each |

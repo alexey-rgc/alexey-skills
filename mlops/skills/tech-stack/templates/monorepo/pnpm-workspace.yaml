@@ -1,0 +1,8 @@
+# Every folder here that holds a package.json is a workspace member.
+packages:
+  - apps/*
+  - sidecars/*
+  - packages/*
+  - packages/*/python
+saveExact: true
+engineStrict: true

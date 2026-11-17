@@ -1,0 +1,9 @@
+# The project's record. Fill in the answers and blocks when the project is planned.
+standard: 0.10.0
+answers: {}
+blocks: []
+divergences: []
+choices:
+  gpu_provider:
+    value: nebius
+    reason: "Nebius or Scaleway, whichever has GPUs available. Replace this with the one in use and why."

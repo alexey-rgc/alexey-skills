@@ -1,0 +1,14 @@
+# The root of the one uv workspace. It is not a package itself.
+[tool.uv.workspace]
+# List every Python sidecar and every Python package here as it is added.
+members = ["sidecars/pipeline"]
+
+[dependency-groups]
+dev = ["pytest==9.1.1", "ruff==0.17.0"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.pytest.ini_options]
+addopts = "--import-mode=importlib"
