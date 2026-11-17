@@ -1,0 +1,14 @@
+{
+  "name": "alexey-skills",
+  "description": "Alexey's own skills, kept on this machine.",
+  "owner": {
+    "name": "alexey-rgc"
+  },
+  "plugins": [
+    {
+      "name": "mlops",
+      "source": "./mlops",
+      "description": "Skills for MLOps work. Holds architecture-design, tech-stack and frontend; more are added as they are finished."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+.DS_Store
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+uv.lock
+
+# Source material and earlier drafts. They include private messages, so they stay out of Git.
+_sources/
