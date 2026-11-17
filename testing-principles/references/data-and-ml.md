@@ -16,15 +16,16 @@ pipeline can be correct and the model poor, or the reverse, and the fixes differ
 - **Check every data set entering a part against written expectations** `[3.02]`: columns,
   types, required keys, allowed values, a plausible row count. Stop or set aside on failure.
   Wrong data otherwise flows on silently into labels and deliveries. The check itself is part
-  of the pipeline and runs on every batch. Its logic is tested in the unit stage; real
-  snapshots are checked nightly.
+  of the pipeline and runs on every batch. Its logic is tested in the unit stage; nightly, the
+  whole pipeline is run over the mock data in the test environment, including rows made to
+  break each expectation.
 - **Test each stage's logic on a hand-made fixture of a few rows** `[3.04]` that includes the
   awkward ones: empty input, duplicates, missing values, an unknown category. These run in
   seconds and show exactly which rule broke. Unit stage.
 - **Test the rerun** `[3.05]`. For any stage that may be run again: run it twice, and once
   after an interruption, then assert one end state and one paid call. Reruns are the normal
-  way to recover, and duplicates or double charges appear only there. Pull-request stage, with
-  a fake counting the paid call.
+  way to recover, and duplicates or double charges appear only there. Pull-request stage,
+  against the test database, with a fake counting the paid call.
 - **Keep a small versioned set of known cases with agreed answers** `[3.06]`. Run it after any
   change to a stage, a prompt or a model, and add each real failure to it. It is the nearest
   thing to a right answer that a pipeline has. Nightly; paid where it calls a paid model.
@@ -34,7 +35,8 @@ pipeline can be correct and the model poor, or the reverse, and the fixes differ
 - **Write behaviour tests beside the score** `[3.08]`: cases that must be right, input changes
   that must not alter the answer ("6 x 330ml" rewritten as "6x330 ml" does not flip a match),
   and changes that must move the answer in a known direction. An average hides the specific
-  failures users meet. Nightly.
+  failures users meet. Nightly: free on the mock model, which proves the code around the
+  model; paid on the real model, which is the only run that says anything about its quality.
 - **Before a costly training run, run cheap checks on a tiny sample** `[3.09]`: output shapes,
   the starting loss near its expected value, the loss falling, a handful of examples
   memorised. Training bugs raise no errors, and these checks take minutes where a GPU run

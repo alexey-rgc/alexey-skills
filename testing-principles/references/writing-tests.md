@@ -14,8 +14,8 @@ not written down.
 
 ## Small by default
 
-- **Describe a test by what it may touch** `[1.03]`: memory only, a local database, the
-  network. "Unit" and "integration" mean different things to different people. What a test
+- **Describe a test by what it may touch** `[1.03]`: memory only, the test database, a
+  paid service. "Unit" and "integration" mean different things to different people. What a test
   touches decides how fast and how reliable it is, and that decides its stage.
 - **Keep most tests small** `[1.04]`: one process, no network, no disk. Move logic worth
   testing into code that can be tested that way. Where a rule is tangled up with a database
@@ -52,7 +52,8 @@ not written down.
 ## Between parts
 
 - **Where two parts exchange data, test both against one shared set of valid and invalid
-  examples** `[2.07]`. Each side can pass its own tests while the two no longer fit.
+  examples** `[2.07]`. Each side can pass its own tests while the two no longer fit. The
+  examples are plain files, so each side's check is a small test and runs on every push.
 - **Where a fake stands in for an outside service, check the fake against the real one on a
   schedule.** A fake that has drifted from the service makes every test built on it
   meaningless. Where the real service is paid, that check is a paid test.

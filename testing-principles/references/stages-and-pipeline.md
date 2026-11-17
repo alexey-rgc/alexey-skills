@@ -10,49 +10,65 @@ the ten minutes of a pull-request run, and a pull-request run saves a night. So 
 one stage, and the stage is decided by two questions: what does the test touch, and what does
 it cost?
 
+## The test environment
+
+Every stage after unit runs against one hosted environment set aside for tests.
+
+- **What it is**: a hosted database and hosted storage of the same kind as production, used
+  for nothing but tests. It is not production, not staging and not a development database.
+- **What it holds**: mock data and mock models. Mock data is invented, small and shaped like
+  the real thing. A mock model is a tiny model with the real one's interface. No real client
+  data goes in.
+- **How it is filled**: from the repository, by one script, from `tests/seed/`. The script can
+  rebuild the whole environment from nothing, so nobody edits it by hand.
+- **Who reaches it**: the pipeline. Its credentials live in the pipeline's secrets and nowhere
+  else. Laptops keep pointing at their own local stack for development, and no laptop points
+  at the test environment.
+- **Shared, so runs take turns**: one pipeline run uses it at a time. Each run also writes
+  under its own run id and reads only that, so a leftover row from an earlier run cannot make
+  a test pass or fail.
+- **No paid credentials**: the environment's secrets include nothing that spends money. Paid
+  services are answered by a fake.
+
 ## The stages
 
 ### Unit: every push
 
 - **Holds**: the type check, the linter, and the small tests in `tests/unit/`.
 - **May touch**: one process. No network, no database, no files beyond a temporary folder.
+- **Runs**: anywhere. On a laptop before pushing, and in the pipeline on every push.
 - **Budget**: a couple of minutes for the whole stage. If it grows past that, a test is in the
   wrong stage.
 - **Examples**: a parsing rule, a scoring formula, the logic of a pipeline stage on a fixture
-  of ten rows, a contract's validator on valid and invalid examples.
+  of ten rows with an in-memory store, a contract's validator on shared valid and invalid
+  examples.
 
 ### Integration and deployment: every pull request
 
-Runs the unit stage first, then:
+Runs the unit stage first, then these two, in the pipeline, against the test environment.
 
-- **Integration** (`tests/integration/`): one part run through its real entry point, with its
-  real local database or files, and fakes in place of outside services. Also the contracts
-  between parts: both sides tested against one shared set of valid and invalid examples. Also
-  reruns: a stage run twice, and once after an interruption, ends in one state and makes one
-  paid call (counted on the fake).
-- **Deployment** (`tests/deployment/`): would this change deploy and start? Every app builds.
-  All migrations apply from empty to a disposable database of the production engine. The app
-  starts and answers its health check. Access rules refuse what they should (the `frontend`
-  skill has that test).
-- **May touch**: one machine. Nothing hosted, nothing paid.
+- **Deployment** (`tests/deployment/`): would this change deploy and start? The pull request's
+  migrations are applied to the test database the way a deploy applies them. The deployed
+  preview of the change starts and answers its health check at the right commit. Access rules
+  refuse what they should.
+- **Integration** (`tests/integration/`): one part run through its real entry point against
+  the test database and storage, with fakes in place of paid services. This is where reruns
+  are tested: a stage run twice, and once after an interruption, ends in one state and makes
+  one paid call (counted on the fake).
 - **Budget**: about ten minutes.
 
 ### Data, ML and end to end: nightly
 
-Runs against `main`, in a test environment, never against production.
+Runs against `main`, in the pipeline, on a hosted machine, against the test environment. The
+run starts by rebuilding the test environment from `main`'s migrations and the seed.
 
-- **Data** (`tests/data/`): real data checked against its written expectations; the known-case
-  set pushed through the real pipeline.
-- **ML** (`tests/ml/`): model behaviour tests, the split and leakage check, the cheap training
-  checks on a tiny sample, evaluation sets for prompts and models.
-- **End to end** (`tests/e2e/`): one thin run per main path through the whole system, on a
-  tiny input. For a web app, the main journeys in a browser.
-- **May touch**: the test environment, a CPU machine, recorded or fake replies for paid
-  services.
+- **Data** (`tests/data/`): the mock data checked against its written expectations; the
+  known-case set pushed through the real pipeline.
+- **ML** (`tests/ml/`): behaviour tests on the mock models, the split and leakage check, the
+  cheap training checks on a tiny sample, evaluation sets for prompts and models.
+- **End to end** (`tests/e2e/`): one thin run per main path through the whole deployed system,
+  on a tiny input. For a web app, the main journeys in a browser.
 - The free part starts by itself. The paid part waits (below).
-
-A test from this stage can also be run by hand before the event it protects: the training
-checks before a training run, the evaluation set before a prompt change is merged.
 
 ## Tests that cost money
 
@@ -60,9 +76,8 @@ checks before a training run, the evaluation set before a prompt change is merge
 host, a paid model or API call, a paid outside service.
 
 - **A paid test is marked as paid** and is left out of every automatic run by default.
-- **Automatic stages hold no credentials for paid services**, and outside paid calls are
-  answered by a fake or a recorded reply. A paid test that someone forgot to mark then fails
-  instead of spending.
+- **Automatic stages hold no credentials for paid services.** A paid test that someone forgot
+  to mark then fails instead of spending.
 - **The paid run says what it will do before it does it**: which tests, and an estimate of the
   cost. It starts only when the owner approves that run. One approval covers one run.
 - **Each paid test carries its own cap in code**: the most items it will send, the most it
@@ -74,33 +89,29 @@ host, a paid model or API call, a paid outside service.
 ## The pipeline files
 
 The pipeline is described in its own folder, one file per stage. These files contain no test
-logic. Each one only says when it runs and which stage commands it calls, so the same commands
-work on a laptop.
+logic. Each one says when it runs, which secrets it may read and which stage commands it
+calls.
 
 ```
 .github/workflows/
 ├── push.yml             every push: the unit stage
-├── pull-request.yml     every pull request: unit, then integration and deployment
+├── pull-request.yml     every pull request: unit, then deployment and integration
 ├── nightly.yml          on a schedule, against main: the free data, ML and end-to-end tests
 └── nightly-paid.yml     the paid tests; started only by the owner
 ```
 
-| Command | Runs |
+Working copies of all four are in [../examples/workflows/](../examples/workflows/).
+
+| Stage | Command (pytest shown as the example) |
 | --- | --- |
-| `test:unit` | type check, lint, `tests/unit/` |
-| `test:integration` | `tests/integration/` |
-| `test:deployment` | `tests/deployment/` |
-| `test:data`, `test:ml`, `test:e2e` | the free tests in that folder |
-| the same with a paid switch | the paid tests in that folder |
+| Unit | lint, type check, `pytest tests/unit` |
+| Deployment | `pytest tests/deployment` |
+| Integration | `pytest tests/integration` |
+| Data, ML, end to end | `pytest tests/data tests/ml tests/e2e` |
+| The same, paid | `pytest tests/data tests/ml tests/e2e -m paid --paid` |
 
-The command names are examples. What matters is one command per stage and one folder per
-command.
-
-**How the approval works on GitHub.** GitHub can hold a job until a named person approves it
-(an environment with required reviewers), but on the Free, Pro and Team plans that is offered
-only for public repositories. For a private repository the simple form is: the paid workflow
-has no schedule and is started by hand, the credentials for paid services are attached only to
-it, and the nightly report lists the paid tests that are waiting with their estimated cost.
+One command per stage and one folder per command. Which service runs the pipeline is a
+`tech-stack` matter.
 
 ## Reports
 

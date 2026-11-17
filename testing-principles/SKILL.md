@@ -33,7 +33,7 @@ a large suite.
 
 **2. Most tests are small.** One process, no network, no disk. Move the logic worth testing
 into code that can be tested that way. Small tests run in seconds, so they can run on every
-push. Say what a test may touch (memory only, a local database, the network) instead of
+push. Say what a test may touch (memory only, the test database, a paid service) instead of
 arguing over "unit" and "integration": what it touches decides how fast and how reliable it
 is, and which stage it runs in.
 
@@ -65,15 +65,22 @@ machine, runs automatically.
 Tests run in stages, cheapest first. A test's stage follows from what it touches and what it
 costs, not from its subject.
 
-| Stage | Runs | Holds | May touch | Starts |
-| --- | --- | --- | --- | --- |
-| **Unit** | Every push | Type check, lint, and the small tests | One process. No network, no disk | Automatically |
-| **Integration and deployment** | Every pull request | One part through its real entry point; the contracts between parts; the build, migrations from empty, start-up | One machine: a disposable local database, local files, fakes for outside services | Automatically |
-| **Data, ML and end to end** | Nightly | Checks on real data, the known-case set, model behaviour, the split, one thin run through the whole system | A test environment, never production. Recorded or fake replies for paid services | Automatically |
-| **The same, paid** | Nightly, held | Anything that boots a GPU host or makes paid calls | Real paid services | Only after the owner approves that run |
+| Stage | Runs | Where | Holds | May touch | Starts |
+| --- | --- | --- | --- | --- | --- |
+| **Unit** | Every push | Anywhere: a laptop, the pipeline | Type check, lint, and the small tests | One process. No network, no disk | Automatically |
+| **Integration and deployment** | Every pull request | The pipeline only | One part through its real entry point; the migrations applied; the deployed change starting and answering | The test environment. Fakes for paid services | Automatically |
+| **Data, ML and end to end** | Nightly | The pipeline only, on a hosted machine | The pipeline over the mock data, the known-case set, model behaviour on the mock models, the split, one thin run through the whole system | The test environment. Fakes for paid services | Automatically |
+| **The same, paid** | Nightly, held | The pipeline only | Anything that boots a GPU host or makes paid calls | Real paid services | Only after the owner approves that run |
+
+**The test environment** is a hosted database and hosted storage set aside for tests. It holds
+mock data and mock models, never real client data, and it is not production, staging or
+anyone's development database. Every stage after unit runs against it, from the pipeline.
+These tests are not run against a local database or local files, and a pass on a laptop does
+not count for them.
 
 - A pull request also runs the unit stage. The nightly run is against `main`.
-- Each stage is one command, the same on a laptop and in the pipeline.
+- Each stage is one command. Only the pipeline holds the test environment's credentials, so
+  the stages after unit are run by pushing and reading the pipeline's result.
 - A paid test that was not approved is reported as skipped, never as passed.
 - The stages, the cost rule and the pipeline files are in
   [references/stages-and-pipeline.md](references/stages-and-pipeline.md).
@@ -87,18 +94,20 @@ pipeline's own files sit apart from the tests and only call the stage commands.
 .github/workflows/     the pipeline: one file per stage
 tests/
 ├── unit/              small tests
-├── integration/       one part with its local database or files
-├── deployment/        build, migrations, start-up
-├── data/              checks on real data, the known-case run
+├── integration/       one part against the test database and storage
+├── deployment/        migrations applied, the deployed change starts and answers
+├── data/              the pipeline over the mock data, the known-case run
 ├── ml/                model behaviour, the split, training checks, evaluation sets
 ├── e2e/               one thin run per main path
-├── fixtures/          small hand-made inputs
+├── fixtures/          small hand-made inputs for unit tests
 ├── known-cases/       versioned cases with agreed answers
+├── seed/              the mock data and mock models the test environment is filled with
 └── support/           fakes and helpers
 ```
 
 The full layout, the monorepo form and what belongs in each folder are in
-[references/test-layout.md](references/test-layout.md).
+[references/test-layout.md](references/test-layout.md). A worked example of every folder and
+of the pipeline files is in [examples/](examples/README.md).
 
 ## Where agents go wrong here
 
@@ -107,6 +116,10 @@ The full layout, the monorepo form and what belongs in each folder are in
 - **A slow or networked test in the unit folder.** It slows every push, and then the unit
   stage stops being run.
 - **Running a paid test "just to check".** It waits for the owner like any other spend.
+- **Calling something tested because it passed against a local database.** After the unit
+  stage, only a pipeline run against the test environment counts.
+- **Pointing a test at production or staging**, or putting real client data in the test
+  environment.
 - **Reporting a model score as a pass.** A score is a number for the owner (point 6).
 - **Calling a data or ML test anything that mentions data.** Stage logic on a ten-row fixture
   is a unit test. A data test needs real data; an ML test needs a real model.
@@ -121,6 +134,7 @@ Read only what the task in front of you needs.
 | [references/stages-and-pipeline.md](references/stages-and-pipeline.md) | Deciding which stage a test belongs to, setting up or changing the pipeline, or a test would cost money. |
 | [references/test-layout.md](references/test-layout.md) | Creating the tests folder, adding a new kind of test, or moving tests. |
 | [references/data-and-ml.md](references/data-and-ml.md) | Testing a pipeline stage, a data set, a trained model, a prompt or an LLM step. |
+| [examples/README.md](examples/README.md) | You want a working starting point: one example test per folder in plain Python, the four pipeline files, and the script that fills the test environment. |
 
 ## Companion skills
 
