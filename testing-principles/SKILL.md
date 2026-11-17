@@ -60,6 +60,9 @@ good enough is the owner's call. Report them apart.
 a paid model, any service billed per use. Whatever is free, or runs on the pipeline's own
 machine, runs automatically.
 
+When you sit down to write a test, [references/examples.md](references/examples.md) shows the
+shapes these points take. They are outlines to adapt, not code to copy.
+
 ## Stages: what runs when
 
 Tests run in stages, cheapest first. A test's stage follows from what it touches and what it
@@ -106,8 +109,7 @@ tests/
 ```
 
 The full layout, the monorepo form and what belongs in each folder are in
-[references/test-layout.md](references/test-layout.md). A worked example of every folder and
-of the pipeline files is in [examples/](examples/README.md).
+[references/test-layout.md](references/test-layout.md).
 
 ## Where agents go wrong here
 
@@ -130,11 +132,11 @@ Read only what the task in front of you needs.
 
 | File | Read it when |
 | --- | --- |
+| [references/examples.md](references/examples.md) | You are about to write a new test. It shows the shapes a test can take, the files that hold agreed answers and the few pieces of configuration, all as outlines to adapt. |
 | [references/writing-tests.md](references/writing-tests.md) | Writing or changing a test, fixing a bug, or changing code whose behaviour is not written down. |
 | [references/stages-and-pipeline.md](references/stages-and-pipeline.md) | Deciding which stage a test belongs to, setting up or changing the pipeline, or a test would cost money. |
 | [references/test-layout.md](references/test-layout.md) | Creating the tests folder, adding a new kind of test, or moving tests. |
 | [references/data-and-ml.md](references/data-and-ml.md) | Testing a pipeline stage, a data set, a trained model, a prompt or an LLM step. |
-| [examples/README.md](examples/README.md) | You want a working starting point: one example test per folder in plain Python, the four pipeline files, and the script that fills the test environment. |
 
 ## Companion skills
 

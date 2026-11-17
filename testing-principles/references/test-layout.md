@@ -3,8 +3,7 @@
 Read this when creating the tests folder, adding a new kind of test or moving tests.
 
 This is a starting point. Keep only the folders the project has tests for, and do not
-restructure an existing repository to match it. A worked copy of this layout, with one example
-test in every folder, is in [../examples/](../examples/README.md).
+restructure an existing repository to match it.
 
 ## The principle
 
@@ -25,8 +24,8 @@ content.
 │   ├── pull-request.yml
 │   ├── nightly.yml
 │   └── nightly-paid.yml
-├── scripts/
-│   └── reset_test_environment.py    rebuilds the test environment from migrations and seed
+├── scripts/               among them, one script that rebuilds the test environment
+│                          from the migrations and the seed
 ├── src/
 └── tests/
     ├── conftest.py        the test environment's settings, the run id, the paid switch
@@ -51,7 +50,7 @@ at the root, because it tests the parts together.
 ```
 <project>/
 ├── .github/workflows/         as above
-├── scripts/reset_test_environment.py
+├── scripts/                   among them, the script that rebuilds the test environment
 ├── apps/web/tests/unit/
 ├── sidecars/pipeline/tests/unit/
 ├── packages/contracts/tests/unit/

@@ -100,7 +100,7 @@ calls.
 └── nightly-paid.yml     the paid tests; started only by the owner
 ```
 
-Working copies of all four are in [../examples/workflows/](../examples/workflows/).
+The shape the four files share is in [examples.md](examples.md).
 
 | Stage | Command (pytest shown as the example) |
 | --- | --- |
