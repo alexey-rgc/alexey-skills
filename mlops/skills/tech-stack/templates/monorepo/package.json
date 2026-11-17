@@ -13,6 +13,7 @@
     "lint": "biome check .",
     "format": "biome format --write .",
     "lint:py": "uv run --all-packages ruff check . && uv run --all-packages ruff format --check .",
+    "typecheck:py": "uv run --all-packages pyright",
     "py:sync": "uv sync --all-packages"
   },
   "devDependencies": {

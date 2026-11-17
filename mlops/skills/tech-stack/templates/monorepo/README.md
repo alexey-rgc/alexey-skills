@@ -40,5 +40,5 @@ tests/         tests that cross apps and packages
 | `pnpm install` | Installs the TypeScript workspace |
 | `pnpm py:sync` | Installs the Python workspace into `.venv/` |
 | `pnpm dev` | Starts everything that runs locally |
-| `pnpm lint`, `pnpm typecheck`, `pnpm test` | The checks every pull request runs |
-| `pnpm lint:py` | ruff over the Python code |
+| `pnpm lint`, `pnpm typecheck`, `pnpm test` | Lint, type check and unit tests for the TypeScript code |
+| `pnpm lint:py`, `pnpm typecheck:py` | ruff and pyright over the Python code |

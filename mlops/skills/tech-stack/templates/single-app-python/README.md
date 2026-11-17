@@ -17,4 +17,5 @@ One line on what this app does and who uses it.
 | `uv sync` | Installs the app into `.venv/` |
 | `uv run my-app` | Runs the app's one entry point |
 | `uv run pytest` | Runs the tests |
+| `uv run pyright` | Type check |
 | `uv run ruff check .` and `uv run ruff format --check .` | Lint and format checks |

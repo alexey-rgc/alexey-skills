@@ -4,9 +4,10 @@ description: >-
   The default technical stack and repository layout for MLOps projects. Use when choosing or
   proposing a language, framework, database, host, job runner, GPU provider, model provider or
   library for new work, when starting or laying out a new repository (it carries copy-ready
-  templates for a monorepo, a single-app repository and a one-off), or when a design names a
-  product. It says which product to reach for, when, how the repository is laid out, and what
-  is not used.
+  templates for a monorepo, a single-app repository and a one-off), when choosing a test tool
+  or setting up the test pipeline, or when a design names a product. It says which product to
+  reach for, when, how the repository is laid out, which tool tests each stage, and what is
+  not used.
 ---
 
 # Tech stack
@@ -23,7 +24,7 @@ A project carries only what its needs call for.
 | A phone app | Expo with EAS in `apps/mobile`, or the web app installed as a PWA |
 | A database, sign-in, stored files, live updates | Supabase: Postgres, Auth, Storage, Realtime, row-level security |
 | Work made of separate steps that are tracked and run on their own | Trigger.dev, one task per step |
-| Python | uv with one workspace and one lockfile; ruff and pytest; Python newer than 3.12.6 (3.11 for code run as a task step) |
+| Python | uv with one workspace and one lockfile; ruff, pyright and pytest; Python newer than 3.12.6 (3.11 for code run as a task step) |
 | GPU work | A service on its own GPU host, over HTTPS behind a bearer token, driven by a Trigger.dev task |
 | Training and evaluation metrics | TensorBoard |
 | Large or loosely structured data that needs quick access | Parquet files read through DuckDB |
@@ -39,7 +40,7 @@ A project carries only what its needs call for.
 | Package manager and runtime | pnpm 11 and Node 24, pinned exactly |
 | Versions | Every dependency at one exact version; a monthly pull request moves them |
 | Repository | One GitHub repository. Every change reaches `main` through a pull request. Every platform deploys from GitHub; nobody deploys by hand |
-| Checks on every pull request | Type checks, Biome, Vitest; Playwright with a web app; ruff and pytest with Python |
+| Checks | Four stages on GitHub Actions: unit on every push, integration and deployment on every pull request, data, ML and end to end nightly, and paid tests only when the owner starts them. The tools for each are under Testing, below |
 | Secrets and variables | Platforms hold the values. Env files sit at the repository root only: `.env.example` (names, committed) and the ignored `.env.local`, `.env.preview`, `.env.staging`, `.env.live`. A pre-commit scan catches credentials |
 | Project record | `rgc-engineering.yaml` at the root. A choice that differs per project (the GPU provider, for one) goes under `choices` |
 
@@ -83,7 +84,9 @@ project keeps only the folders it needs.
 ├── supabase/             migrations
 ├── config/               policy as YAML
 ├── experiments/          one folder per experiment
-├── tests/
+├── tests/                what runs against the test project; small tests sit beside
+│                         each app, sidecar and package
+├── .github/workflows/    the test pipeline: one file per stage
 ├── package.json  pnpm-workspace.yaml  turbo.json
 ├── pyproject.toml  uv.lock
 └── rgc-engineering.yaml
@@ -109,7 +112,7 @@ that comes with it.
 | Layout | Template | What it holds |
 | --- | --- | --- |
 | One-off | `templates/one-off/` | A short `src/`, an empty `scripts/`, uv. Its `.gitignore` leaves out only what tools create: everything else in the repository is committed |
-| One Python app | `templates/single-app-python/` | One package under `src/` with one entry point, a test, an empty `scripts/`, uv, ruff, pytest |
+| One Python app | `templates/single-app-python/` | One package under `src/` with one entry point, a test, an empty `scripts/`, uv, ruff, pyright, pytest |
 | One TypeScript app | `templates/single-app-typescript/` | The root files that go around a Next.js app made with `create-next-app`, and an empty `scripts/` |
 | Monorepo | `templates/monorepo/` | The tree above: root configuration for pnpm, Turborepo, Biome and uv, a described folder for every app, sidecar and package, and one worked Python sidecar (`sidecars/pipeline/`) to copy the pattern from |
 
@@ -203,7 +206,7 @@ without Trigger.dev. It still records its metrics in TensorBoard.
   3.11: `requires-python = ">=3.11"` and ruff's `target-version = "py311"`. Locally it still
   runs on the workspace's Python. Work that needs a newer Python runs as a service of its own
   and the task calls it.
-- **Tooling**: uv, ruff, pytest.
+- **Tooling**: uv, ruff, pyright, pytest.
 - **Model and data libraries**, the primary set: PyTorch, sentence-transformers, scikit-learn,
   Optuna, pandas, NumPy, PyArrow. When the work needs another library, propose it and say what
   it adds.
@@ -218,6 +221,35 @@ Pick by how much the command line matters to the project.
 - **A command line that is a product of its own**, used heavily to control the application
   beside a web app or other entry points: write it in TypeScript in `apps/cli`, on the same
   packages as the web app.
+
+## Testing
+
+The `testing-principles` skill says what to test, what each stage is for and how the folders
+are laid out. This is the kit.
+
+| Stage | Runs | Python | TypeScript |
+| --- | --- | --- | --- |
+| Unit | Every push | ruff, pyright, pytest | Biome, `tsc`, Vitest |
+| Integration | Every pull request | pytest with the Supabase client from `packages/db/python`, against the test project | Vitest with the clients from `packages/db`, against the test project |
+| Deployment | Every pull request | The Supabase CLI applies the migrations to the test project; pytest checks the schema and that access rules refuse | Playwright: one smoke journey against the pull request's preview |
+| Data | Nightly | Table data: constraints in the migrations, and pytest querying the test project through the Supabase client, as production reads it. Parquet: pytest with DuckDB queries. Each query counts the rows that break one expectation | |
+| ML | Nightly | pytest with PyTorch on a CPU for training checks and model behaviour; quality numbers go to TensorBoard. A prompt or an LLM step: pytest over a file of cases, graded by code | |
+| End to end | Nightly | pytest starts the Trigger.dev tasks through its API, waits for the run and reads what it stored | Playwright: the main journeys against the deployed app |
+
+- **Runner.** GitHub Actions, one workflow file per stage: `push`, `pull-request`, `nightly`
+  and `nightly-paid`. Trigger.dev is what the end-to-end tests drive. It does not run the
+  checks.
+- **The test project.** One hosted Supabase project used for nothing but tests, with its own
+  Storage bucket, filled from the repository with mock data and mock models. Every stage after
+  unit runs against it, from the pipeline. The end-to-end tests start tasks in a Trigger.dev
+  environment whose variables point at it.
+- **Its settings.** GitHub variables and secrets named `TEST_*`. There is no `.env.test`, and
+  no laptop points at the test project.
+- **Paid tests.** A test that costs money carries pytest's `paid` marker and is skipped by
+  default. It runs only from the `nightly-paid` workflow, which has no schedule: the owner
+  starts it by hand. No other workflow holds a credential for a paid service; there, a
+  hand-written fake behind `packages/ai` and `packages/gpu` answers instead.
+- **Access rules.** The `frontend` skill's SQL checks.
 
 ## Tracking and watching
 
@@ -238,6 +270,9 @@ Pick by how much the command line matters to the project.
 | A schema change by hand in a dashboard, or pushed from a laptop | A migration file merged through GitHub |
 | Supabase's legacy `anon` and `service_role` keys | The publishable and secret keys |
 | Poetry, pip with venv | uv |
+| mypy | pyright |
+| Trigger.dev as the runner for the checks | GitHub Actions |
+| A local database for integration, deployment, data, ML or end-to-end tests | The test project |
 | Prisma, Drizzle, or a Postgres connection string in application code | The Supabase clients in `packages/db` |
 | Clerk, Auth0, Auth.js, Better Auth | Supabase Auth |
 | TanStack Query | SWR with Supabase Cache Helpers |

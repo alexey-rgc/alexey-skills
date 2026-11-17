@@ -16,4 +16,4 @@ What this is: [README.md](README.md). The project's record: [rgc-engineering.yam
 ## Checks
 
 - TypeScript: `pnpm lint`, `pnpm typecheck`, `pnpm test`.
-- Python: `pnpm lint:py`, `uv run --all-packages pytest`.
+- Python: `pnpm lint:py`, `pnpm typecheck:py`, `uv run --all-packages pytest`.

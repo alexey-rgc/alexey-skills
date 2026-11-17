@@ -8,7 +8,7 @@ dependencies = []
 my-app = "my_app.__main__:main"
 
 [dependency-groups]
-dev = ["pytest==9.1.1", "ruff==0.17.0"]
+dev = ["pyright==1.1.414", "pytest==9.1.1", "ruff==0.17.0"]
 
 [build-system]
 requires = ["uv_build==0.12.7"]

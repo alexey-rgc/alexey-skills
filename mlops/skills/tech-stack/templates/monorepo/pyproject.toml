@@ -4,7 +4,7 @@
 members = ["sidecars/pipeline"]
 
 [dependency-groups]
-dev = ["pytest==9.1.1", "ruff==0.17.0"]
+dev = ["pyright==1.1.414", "pytest==9.1.1", "ruff==0.17.0"]
 
 [tool.ruff]
 line-length = 100
