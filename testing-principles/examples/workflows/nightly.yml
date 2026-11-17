@@ -1,0 +1,46 @@
+# Every night, against main, on a hosted machine: the free data, ML and end-to-end tests.
+# Paid tests are skipped here and the report lists them as skipped.
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  free:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.TEST_SUPABASE_DB_PASSWORD }}
+      TEST_TRIGGER_SECRET_KEY: ${{ secrets.TEST_TRIGGER_SECRET_KEY }}
+      TEST_RUN_ID: nightly-${{ github.run_id }}
+      # No paid credentials here, on purpose.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v5
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.119.0
+      - run: uv sync --group hosted --group ml
+      - name: Rebuild the test environment from main
+        run: uv run python scripts/reset_test_environment.py reset
+      - name: Data, ML and end-to-end tests (free)
+        run: uv run pytest tests/data tests/ml tests/e2e -rs --junitxml=nightly.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-report
+          path: nightly.xml

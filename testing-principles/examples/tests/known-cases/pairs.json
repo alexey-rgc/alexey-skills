@@ -1,0 +1,5 @@
+[
+  {"a": "Cola 6 x 330ml", "b": "Cola 6x330 ML", "same": true},
+  {"a": "Cola 6 x 330ml", "b": "Lemonade 6 x 330ml", "same": false},
+  {"a": "Oat Drink 1L", "b": "Oat Drink 1 l", "same": true}
+]
