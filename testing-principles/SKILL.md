@@ -24,7 +24,7 @@ projects that have none, and for judging whether an existing one does its job.
 
 ## What matters most
 
-**1. Test what would cost something if it broke unnoticed.** Money spent, a client delivery,
+**1. Prioritise testing parts of a system that would incur a cost if the part broke.** Money spent, a client delivery,
 data that feeds labels or training, who may see what. Leave untested, and say so, what is cheap
 to see break: throwaway probes, thin glue, a library's own behaviour, anything the type checker
 already holds. Every test has to be read, run and kept true. An agent can write a hundred tests
@@ -37,7 +37,7 @@ push. Say what a test may touch (memory only, a local database, the network) ins
 arguing over "unit" and "integration": what it touches decides how fast and how reliable it
 is, and which stage it runs in.
 
-**3. A test earns trust by failing once.** A green test only shows that it ran. Write test and
+**3. Every test written needs to fail at least once.** A green test only shows that it ran. Write test and
 code in either order, in small steps, and see each new test fail for the reason it exists:
 take the change out, watch it go red, put it back, watch it go green. A bug fix starts with a
 test that reproduces the bug, and the test stays.
