@@ -8,7 +8,7 @@
     {
       "name": "mlops",
       "source": "./mlops",
-      "description": "Skills for MLOps work. Holds architecture-design, tech-stack and frontend; more are added as they are finished."
+      "description": "Skills for MLOps work. Holds architecture-design, tech-stack, frontend and testing-principles; more are added as they are finished."
     }
   ]
 }

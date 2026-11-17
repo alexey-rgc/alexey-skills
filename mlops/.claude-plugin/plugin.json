@@ -1,7 +1,7 @@
 {
   "name": "mlops",
-  "version": "1.6.0",
-  "description": "Working skills for MLOps projects. Holds architecture-design, tech-stack and frontend.",
+  "version": "1.7.0",
+  "description": "Working skills for MLOps projects. Holds architecture-design, tech-stack, frontend and testing-principles.",
   "author": {
     "name": "alexey-rgc"
   }

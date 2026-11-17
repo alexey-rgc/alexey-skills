@@ -1,7 +1,7 @@
 ---
 name: testing-principles
 description: >-
-  How to test and how to prove a change works (DRAFT 0.1, under review). Use whenever tests are
+  How to test and how to prove a change works. Use whenever tests are
   written, changed, run or reported: adding a test for new code or a bug fix, deciding what
   deserves a test, laying out a tests folder, setting up or changing the CI pipeline and what
   runs on a push, on a pull request and nightly, testing a pipeline stage, a data set, a
@@ -13,7 +13,7 @@ description: >-
 
 # Testing
 
-Draft 0.1. This is a way of approaching tests. It is guidance with reasons, not a rulebook. Use
+This is a way of approaching tests. It is guidance with reasons, not a rulebook. Use
 judgement. When the situation calls for something else, do that and say why in one line.
 
 **The owner**, throughout this skill, is the person accountable for the system: the one who
