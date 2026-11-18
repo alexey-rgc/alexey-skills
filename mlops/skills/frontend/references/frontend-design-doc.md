@@ -3,7 +3,7 @@
 ## The rule
 
 No screen is built, and no look is changed, before a written design document exists and the
-project owner has approved it. The document fixes three things in this order: who may see what, every
+owner has approved it. The document fixes three things in this order: who may see what, every
 variable of the look, and the structure of each page. Code then follows the document. A value
 or a region that is not in it does not appear in code.
 
@@ -31,11 +31,12 @@ The template has the four sections in order. What matters in each:
 2. **The look: every variable, by name.** The six library settings
    ([rgc-ui.md](rgc-ui.md)), every colour override with its token, its light and dark value
    and its reason, which type token each kind of text uses, the spacing tokens, the layout
-   constants, any motion, and each component the project has to make itself. A new colour or
+   constants, any motion, and each component the project has to make itself or takes from
+   shadcn with the owner's approval. A new colour or
    size is a token in this section, never a value in a component.
 3. **The pages.** A list of pages with the roles that reach each, a map of how they connect,
    and one structure diagram per page with its states and its actions.
-4. **Decisions for the project owner.** One per line, each with a recommendation.
+4. **Decisions for the owner.** One per line, each with a recommendation.
 
 ## The diagrams
 
@@ -69,5 +70,5 @@ A reviewer never sees Runs or Spend, in the sidebar or by address.
 - Tables and diagrams, not prose. Sections 1, 2 and 4 together fit on three printed sheets.
 - Every component named in it has been looked up with `rgc_ui.py`. No invented names.
 - It contains no code.
-- It is read by someone who did not write it before it goes to the project owner. An agent in
+- It is read by someone who did not write it before it goes to the owner. An agent in
   a fresh context counts.

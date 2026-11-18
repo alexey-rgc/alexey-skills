@@ -6,7 +6,7 @@ Their meaning is the same in every project. A project uses only the ones it need
 
 | Role | Who | May | May not |
 | --- | --- | --- | --- |
-| `owner` | The project owner, and anyone they name | Everything: every screen and action, starting any task, granting roles | Nothing is closed |
+| `owner` | The owner, and anyone they name | Everything: every screen and action, starting any task, granting roles | Nothing is closed |
 | `contributor` | A person who works on the project | The areas this project opens to contributors, which can be a few or all | Anything the project has not opened to the role |
 | `reviewer` | A person doing manual review, in projects that have it | Read and write the review tables. Read what the project chooses to show them | Start or stop anything. See runs, run history, spend or settings |
 | `guest` | A person who only looks | Read the parts the project opens to guests | Write anything at all |
@@ -14,21 +14,29 @@ Their meaning is the same in every project. A project uses only the ones it need
 - Access is set per role, never per person. Everyone who holds a role gets exactly what that
   role gets in this project. What a contributor, a reviewer and a guest reach differs from
   project to project and is written once, in the access table below.
+- There are two tiers. The `owner` role, and the project's own programs with the secret key,
+  have the same access everywhere. Every other role gets only what its policies allow.
+- An outside system that needs access signs in like a person and holds one of the roles, so
+  the same policies cover it. It gets no key of its own, and never the secret key.
 - A guest is a signed-in, invited person with the `guest` role, the lowest level of access.
   Someone who is not signed in sees the sign-in page and nothing else.
 - A signed-in person with no role is refused, with a message telling them to ask the owner.
   Never fall back to the lowest role: a forgotten grant must show as a refusal, not as access.
 - People are invited. Public sign-up and anonymous sign-in are turned off in Supabase Auth,
-  in `config.toml` and on the hosted project. Every signed-in person becomes the database
+  in `config.toml` and on every hosted project. Every signed-in person becomes the database
   role `authenticated`, so with sign-up open a stranger gets everything granted to that role
   without a role check.
+- Each environment has its own project, so its own people and roles. The access migration,
+  the policies and the two Auth settings are the same in all three. Preview holds only
+  invented people, one per role, from the seed. Real people are invited to staging and to
+  production separately.
 
 ## The access table comes before the screens
 
-For each project, write one table of areas against roles and get the project owner's approval
+For each project, write one table of areas against roles and get the owner's approval
 before any layout is drawn. Each row names the tables and the Storage buckets behind the area.
 A cell is `none`, `read`, `write` or `write, own rows`. What a contributor, a reviewer and a
-guest reach are the project owner's decisions, never an agent's. An area missing from the
+guest reach are the owner's decisions, never an agent's. An area missing from the
 table is owner-only.
 
 | Area | Tables and buckets | owner | contributor | reviewer | guest |
@@ -41,7 +49,7 @@ table is owner-only.
 | People and roles | the `access` schema | write | none | none | none |
 
 The table is section 1 of the frontend design document
-([frontend-design-doc.md](frontend-design-doc.md)). For a new app, send it to the project
+([frontend-design-doc.md](frontend-design-doc.md)). For a new app, send it to the
 owner on its own first, because every page depends on it. Each row becomes policies, one per
 table or bucket and operation, and denial tests.
 
@@ -122,13 +130,22 @@ A rule that is not tested is a hope. For every role, tests show what it cannot d
 table and action by action: a reviewer reads no runs, a guest writes nothing, nobody grants
 themselves a role, a token claiming a role it was never given gets nothing.
 
-[templates/access/test/](../templates/access/test/) holds the pattern. `run.sh` applies the
-migration and the example policies to a throwaway Postgres and runs the checks in a few
-seconds, under both sets of Supabase defaults. Its last checks are an inventory: every table
-has row-level security on, and `anon` holds no right anywhere. A project keeps its own copy
-against its own tables. A Server Action's test calls it signed in as each role that must be
-refused and expects the refusal. A new table, policy or action is not finished until its
-denial test exists and fails when the rule is loosened.
+A project's denial tests are deployment tests, as the `testing-principles` skill lays them
+out. They live in `tests/deployment/`, run on every pull request, and run in the pipeline
+only, against the hosted test environment with the pull request's migrations applied. A pass
+against a local database does not count. The seed gives the test environment one invented
+person per role, and one with no role. Each test signs in as the person who must be refused,
+tries the read or the write and expects nothing back, then shows that a person who is allowed
+still can. A Server Action's test calls it signed in as each role that must be refused and
+expects the refusal. A new table, policy or action is not finished until its denial test
+exists and fails when the rule is loosened.
+
+[templates/access/test/](../templates/access/test/) proves the template itself. It is not a
+project's test. `run.sh` applies the migration and the example policies to a throwaway
+Postgres and runs `checks.sql` in a few seconds, under both sets of Supabase defaults. Run it
+after changing either template file. Read `checks.sql` for the refusals worth covering. Its
+last checks are an inventory (every table has row-level security on, and `anon` holds no
+right anywhere), which a project repeats against its own tables.
 
 A fifth role is never added, and nobody gets an access of their own. A need that fits none of
-the four roles is a decision for the project owner.
+the four roles is a decision for the owner.

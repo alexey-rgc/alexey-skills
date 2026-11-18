@@ -18,23 +18,28 @@ library, so this skill covers what the library cannot decide. It is guidance wit
 When the situation calls for something else, do that and say why in one line. Two points are
 not open to that: access (point 1) and the design document (point 2) hold every time.
 
-"The project owner" below is the person the work is for: the one who approves a design and
-holds the `owner` role in the finished app.
+**The owner**, throughout this skill, is the person who actively maintains and works on the
+project. They approve a design and hold the `owner` role in the finished app. Written as
+`owner`, it is that role, which others may hold too.
 
 ## Size the work
 
 | Case | What to do |
 | --- | --- |
 | A change inside an existing page that adds no page, region, variable or difference between roles | Say in one line what you will change, then build it from library components and tokens. |
-| A new page, a new view for a role, or a change to the look | The frontend design document first, approved by the project owner. Then build. |
-| A new app | The same document, with its access table sent to the project owner first, on its own. `mlops:tech-stack` picks the stack; `mlops:architecture-design` applies when the app adds a deployed part or a data store. |
+| A new page, a new view for a role, or a change to the look | The frontend design document first, approved by the owner. Then build. |
+| A new app | The same document, with its access table sent to the owner first, on its own. `tech-stack` picks the stack; `architecture-design` applies when the app adds a deployed part or a data store. |
+
+A screen is looked at on a preview, which shows mock data only. A check that needs real data
+is made on staging. What people decide on a screen, a review verdict for one, is written in
+production only. `tech-stack` has the three environments.
 
 ## What matters most
 
 **1. Who may see what is decided before any screen is drawn, and the database enforces it.**
 There are four roles with fixed meanings: owner, contributor, reviewer and guest. Access is
 set per role, never per person. For each project, a table of areas against roles is agreed
-with the project owner first, who decides what a contributor, a reviewer and a guest reach.
+with the owner first, who decides what a contributor, a reviewer and a guest reach.
 Each role then gets its own policies on the tables and stored files behind those
 areas, and that row-level security is what enforces the table. Server code checks again
 before any privileged work. Hiding a control
@@ -43,7 +48,7 @@ a test that proves the refusal. See [references/access-and-roles.md](references/
 
 **2. A design document before any implementation.** No screen is built and no look is changed
 until a written document names every variable of the look (colours, type, spacing, layout,
-all as tokens) and shows the structure of each page as a diagram, and the project owner has
+all as tokens) and shows the structure of each page as a diagram, and the owner has
 approved it.
 A large app may keep one file per page. See
 [references/frontend-design-doc.md](references/frontend-design-doc.md).
@@ -51,7 +56,9 @@ A large app may keep one file per page. See
 **3. Build from RGC UI, and look it up instead of guessing.** Every screen is made of library
 components. No colour, size or spacing is written as a raw value: change a token, not a
 component. Before writing a component call, read its record with `scripts/rgc_ui.py`, which
-also says when a component is the wrong one. See [references/rgc-ui.md](references/rgc-ui.md).
+also says when a component is the wrong one. A plain shadcn component is for the extra case
+the library cannot cover, and only with the owner's approval. See
+[references/rgc-ui.md](references/rgc-ui.md).
 
 **4. Keep things apart.** Most front-end damage comes from two things merged that should have
 stayed separate.
@@ -77,7 +84,8 @@ hook. Nothing is copied from a hook into state, and nothing is derived in an eff
 - **Access as decoration**: a hidden button over an open table, a role read from a stale
   token, a `using (true)` policy "for now", the service client used to get past a refusal.
 - **Building before the document**, or building something the document does not show.
-- **Hand-written components and raw values** where the library has a component and a token.
+- **Hand-written components and raw values** where the library has a component and a token,
+  or a shadcn component added without the owner's approval.
 - **Showing a reviewer or guest more than the table allows** because it was already on the
   page: run controls, spend, history.
 - **Effects that copy and derive state**, and code written for an older Next.js.
@@ -98,10 +106,12 @@ Read only what the task needs.
 | [templates/frontend-design.md](templates/frontend-design.md) | The design document, empty. |
 | [templates/access/access_roles.sql](templates/access/access_roles.sql) | The migration for roles and the function policies ask. |
 | [templates/access/example_policies.sql](templates/access/example_policies.sql) | Policies for the four roles on three kinds of table and two Storage buckets. |
-| [templates/access/test/run.sh](templates/access/test/run.sh) | Proves the two files above on a throwaway Postgres. Most of its checks are refusals. |
+| [templates/access/test/run.sh](templates/access/test/run.sh) | Proves the two files above on a throwaway Postgres. Most of its checks are refusals. It proves the template, not a project: a project's denial tests run in the pipeline. |
 | [scripts/rgc_ui.py](scripts/rgc_ui.py) | Finds a library component and prints its record. |
 
 ## Companion skills
 
-- `mlops:tech-stack`: the products (Next.js, Supabase, SWR) and the repository layout.
-- `mlops:architecture-design`: when the work adds a part, a store or a contract.
+- `tech-stack`: the products (Next.js, Supabase, SWR) and the repository layout.
+- `architecture-design`: when the work adds a part, a store or a contract.
+- `testing-principles`: the stages of the test pipeline, and where the denial tests live and
+  run.

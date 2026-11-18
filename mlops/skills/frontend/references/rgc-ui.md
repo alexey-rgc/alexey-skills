@@ -62,9 +62,11 @@ as charts, dates and flow need their own peer packages: `show` lists them.
 - **Import from the path the record gives.** A similar name in another group or pack is a
   different component.
 - **One primary button in a view.** The default variant is the default for a reason.
-- **Do not mix in plain shadcn components.** The two systems name their colours differently
-  (`accent` is the brand colour here and a hover background there), so a mixed screen looks
-  inconsistent.
+- **RGC UI first. A plain shadcn component only in an extra case, with the owner's
+  approval.** Ask before adding one, and record it in the design document beside the
+  components the project makes itself. The two systems name their colours differently
+  (`accent` is the brand colour here and a hover background there), so map the shadcn
+  component's colours onto the tokens, or the screen looks inconsistent.
 - **No hand-written component** while the library has one. When `find` shows nothing that
   fits, build the piece from library parts and tokens, and say in the design document that it
   is the project's own.

@@ -2,7 +2,7 @@
 
 Status: draft, not approved. Written <date>. RGC UI version looked up: <version>.
 
-Decision asked for: <one or two lines: what the project owner is approving>.
+Decision asked for: <one or two lines: what the owner is approving>.
 
 ## 1. Access
 
@@ -49,7 +49,8 @@ Type, spacing and layout:
 | When narrow | <what changes> |
 | Motion | <none, or what moves and its duration token> |
 
-Components the project makes itself (delete when there are none):
+Components the project makes itself, or takes from shadcn with the owner's approval (delete
+when there are none):
 
 | Component | Why the library does not cover it | Built from |
 | --- | --- | --- |
@@ -90,6 +91,6 @@ Narrow: <what changes>.
 | --- | --- | --- |
 | <action> | <roles> | <browser write under a policy, or a Server Action> |
 
-## 4. Decisions for the project owner
+## 4. Decisions for the owner
 
 - <decision>. Recommended: <one option>. If no answer comes: <what happens>.
