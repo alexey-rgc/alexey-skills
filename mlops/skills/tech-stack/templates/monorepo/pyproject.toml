@@ -12,3 +12,4 @@ target-version = "py312"
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
+markers = ["paid: costs money. Skipped unless the owner started the paid run, which passes --paid."]

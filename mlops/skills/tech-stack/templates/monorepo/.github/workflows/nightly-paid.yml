@@ -1,0 +1,51 @@
+# The paid tests. No schedule: the owner starts this run by hand, after its tests and an
+# estimate of their cost have been announced. Starting it is the approval, for this one run.
+# The only workflow that holds a credential that spends money.
+name: nightly-paid
+
+on:
+  workflow_dispatch:
+    inputs:
+      cost_estimate:
+        description: The cost estimate that was announced for this run
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  paid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_TRIGGER_SECRET_KEY: ${{ secrets.TEST_TRIGGER_SECRET_KEY }}
+      TEST_RUN_ID: paid-${{ github.run_id }}
+      # Paid credentials: the ones this project's paid tests use, here and in no other file.
+      OPENROUTER_API_KEY: ${{ secrets.PAID_OPENROUTER_API_KEY }}
+      GPU_SERVICE_TOKEN: ${{ secrets.PAID_GPU_SERVICE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --locked
+      - name: Record the announced estimate and list the paid tests
+        env:
+          COST_ESTIMATE: ${{ inputs.cost_estimate }}
+        run: |
+          echo "Announced cost estimate: $COST_ESTIMATE" >> "$GITHUB_STEP_SUMMARY"
+          pnpm test:paid --collect-only -q
+      - name: Paid data, ML and end-to-end tests
+        run: pnpm test:paid

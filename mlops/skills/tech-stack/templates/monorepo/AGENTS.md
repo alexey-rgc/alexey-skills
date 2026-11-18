@@ -12,8 +12,17 @@ What this is: [README.md](README.md). The project's record: [rgc-engineering.yam
 - Python that runs is a sidecar in the uv workspace. Python that several programs import is a
   package.
 - Schema changes are migration files in `supabase/migrations/`, merged through GitHub.
+- Three environments: preview (each pull request and the `test` branch; mock data, no
+  spending), staging (`staging`; builds and major changes, on real data) and production
+  (`main`; runs what is proven and never trains).
+- Design docs go in `docs/design/` and decision records in `docs/decisions/`, one file per
+  decision.
 
 ## Checks
 
-- TypeScript: `pnpm lint`, `pnpm typecheck`, `pnpm test`.
-- Python: `pnpm lint:py`, `pnpm typecheck:py`, `uv run --all-packages pytest`.
+- TypeScript: `pnpm lint`, `pnpm typecheck`.
+- Python: `pnpm lint:py`, `pnpm typecheck:py`.
+- `pnpm test` runs every part's unit tests, in both languages. A part's small tests sit in its
+  own `tests/unit/`.
+- The root `tests/` is laid out in [tests/README.md](tests/README.md). It runs in the pipeline
+  only, against the test project.

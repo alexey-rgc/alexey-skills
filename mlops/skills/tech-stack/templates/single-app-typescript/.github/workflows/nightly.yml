@@ -1,0 +1,48 @@
+# Every night, against main: the free end-to-end tests, on the test project.
+# Paid tests are skipped here, and the report lists them as skipped.
+# Needs the test project: leave this file out until the project has one.
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+# contents: write, because the run moves the `test` branch to main.
+permissions:
+  contents: write
+
+jobs:
+  free:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_APP_URL: ${{ vars.TEST_APP_URL }}
+      TEST_RUN_ID: nightly-${{ github.run_id }}
+      # No credential for a paid service here, on purpose.
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # The project writes this script. It empties the test project, applies main's
+      # migrations and loads tests/seed/.
+      - name: Rebuild the test project from main
+        run: pnpm test-environment:rebuild
+      # The project writes this too. It moves the `test` branch to main and waits until
+      # its preview deployments are ready.
+      - name: Deploy main to the preview environment
+        run: pnpm test-environment:deploy
+      - name: End-to-end tests (free)
+        run: pnpm test:nightly

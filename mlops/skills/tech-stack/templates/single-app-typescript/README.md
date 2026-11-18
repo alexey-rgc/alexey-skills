@@ -12,7 +12,16 @@ This template holds only the files that go around a Next.js app. The app itself 
    and this `README.md`.
 3. In `package.json`: set `"packageManager"` to the pinned pnpm 11 release and `"engines"` to
    `{ "node": "24.x" }`, pin every dependency to one exact version, and replace the ESLint
-   scripts and packages with Biome (`biome check .`, `biome format --write .`).
+   scripts and packages with Biome (`biome check .`, `biome format --write .`). Add Vitest,
+   and name three scripts as the pipeline calls them: `lint` (`biome check .`), `typecheck`
+   (`tsc --noEmit`) and `test` (`vitest run tests/unit`).
 4. Run `pnpm install` and commit `pnpm-lock.yaml`.
 5. Fill in `rgc-engineering.yaml` and trim `.env.example` to the names the code reads.
-6. Delete this section.
+6. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `nightly.yml` and
+   `nightly-paid.yml` until the project has a test project, then bring each back from the
+   template with the first test of its stage. They call scripts the project adds to
+   `package.json` at that point: `test-environment:migrate`, `test-environment:rebuild`,
+   `test-environment:deploy`, `test:deployment`, `test:integration`, `test:nightly` and `test:paid`.
+7. Delete this section.
+
+Tests are laid out in [tests/README.md](tests/README.md).

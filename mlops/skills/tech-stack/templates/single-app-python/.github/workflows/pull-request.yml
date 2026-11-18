@@ -1,0 +1,48 @@
+# Every pull request: the unit stage again, then deployment and integration against the test
+# project. Needs the test project: leave this file out until the project has one.
+name: pull-request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest tests/unit
+
+  test-environment:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One run at a time uses the shared test project.
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_RUN_ID: pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
+      # No credential for a paid service here, on purpose.
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --locked
+      # The project writes this script. migrate applies this branch's migrations.
+      - name: Apply this branch's migrations to the test project
+        run: uv run python scripts/test_environment.py migrate
+      - name: Deployment tests
+        run: uv run pytest tests/deployment
+      - name: Integration tests
+        run: uv run pytest tests/integration

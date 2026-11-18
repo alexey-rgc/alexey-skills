@@ -1,0 +1,43 @@
+# The paid tests. No schedule: the owner starts this run by hand, after its tests and an
+# estimate of their cost have been announced. Starting it is the approval, for this one run.
+# The only workflow that holds a credential that spends money.
+name: nightly-paid
+
+on:
+  workflow_dispatch:
+    inputs:
+      cost_estimate:
+        description: The cost estimate that was announced for this run
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  paid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_RUN_ID: paid-${{ github.run_id }}
+      # Paid credentials: the ones this project's paid tests use, here and in no other file.
+      OPENROUTER_API_KEY: ${{ secrets.PAID_OPENROUTER_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --locked
+      - name: Record the announced estimate and list the paid tests
+        env:
+          COST_ESTIMATE: ${{ inputs.cost_estimate }}
+        run: |
+          echo "Announced cost estimate: $COST_ESTIMATE" >> "$GITHUB_STEP_SUMMARY"
+          uv run pytest tests/data tests/ml tests/e2e -m paid --paid --collect-only -q
+      - name: Paid data, ML and end-to-end tests
+        run: uv run pytest tests/data tests/ml tests/e2e -m paid --paid

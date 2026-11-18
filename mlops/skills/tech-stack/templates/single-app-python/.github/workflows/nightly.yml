@@ -1,0 +1,38 @@
+# Every night, against main: the free data, ML and end-to-end tests, on the test project.
+# Paid tests are skipped here, and the report lists them as skipped.
+# Needs the test project: leave this file out until the project has one.
+name: nightly
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  free:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_RUN_ID: nightly-${{ github.run_id }}
+      # No credential for a paid service here, on purpose.
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: main
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --locked
+      # The project writes this script. rebuild empties the test project, applies main's
+      # migrations and loads tests/seed/.
+      - name: Rebuild the test project from main
+        run: uv run python scripts/test_environment.py rebuild
+      - name: Data, ML and end-to-end tests (free)
+        run: uv run pytest tests/data tests/ml tests/e2e -rs

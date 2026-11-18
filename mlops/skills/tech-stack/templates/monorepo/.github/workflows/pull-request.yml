@@ -1,0 +1,62 @@
+# Every pull request: the unit stage again, then deployment and integration against the test
+# project. Needs the test project: leave this file out until the project has one.
+name: pull-request
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --locked
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm lint:py
+      - run: pnpm typecheck:py
+      # Every part's unit tests, TypeScript and Python.
+      - run: pnpm test
+
+  test-environment:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One run at a time uses the shared test project.
+    concurrency:
+      group: test-environment
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_RUN_ID: pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
+      # No credential for a paid service here, on purpose.
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --locked
+      # The project writes this script. migrate applies this branch's migrations.
+      - name: Apply this branch's migrations to the test project
+        run: uv run --all-packages python scripts/test_environment.py migrate
+      - name: Deployment tests
+        run: pnpm test:deployment
+      - name: Integration tests
+        run: pnpm test:integration

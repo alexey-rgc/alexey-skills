@@ -19,4 +19,6 @@ line-length = 100
 target-version = "py312"
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+# `uv run pytest` alone runs the unit stage, the one stage that runs on a laptop.
+testpaths = ["tests/unit"]
+markers = ["paid: costs money. Skipped unless the owner started the paid run, which passes --paid."]

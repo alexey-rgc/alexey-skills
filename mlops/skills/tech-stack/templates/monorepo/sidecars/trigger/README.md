@@ -1,7 +1,9 @@
 # sidecars/trigger
 
 The Trigger.dev tasks: one task per pipeline step, the tasks that power a GPU host on and off,
-and the scheduled watchdog that powers off any host with no live job.
+and the scheduled watchdog that powers off any host with no live job. A task that powers a
+host off, the watchdog included, then asks the provider whether the host is off and reports it
+when it is not.
 
 | | |
 | --- | --- |

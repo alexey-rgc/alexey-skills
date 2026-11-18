@@ -2,6 +2,6 @@
   "name": "@workspace/pipeline",
   "private": true,
   "scripts": {
-    "test": "uv run --all-packages pytest"
+    "test": "uv run --all-packages pytest tests/unit"
   }
 }
