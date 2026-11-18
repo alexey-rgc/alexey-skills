@@ -6,7 +6,9 @@ description: >-
   deserves a test, laying out a tests folder, setting up or changing the CI pipeline and what
   runs on a push, on a pull request and nightly, testing a pipeline stage, a data set, a
   trained model, a prompt or an LLM step, building an evaluation set, checking a training and
-  test split, and before any test that costs money (a GPU host, paid model calls) is run. Also
+  test split, writing a boundary check (who may import what, the one door to a database or a
+  paid service, a contract between parts, access rules), and before any test that costs money
+  (a GPU host, paid model calls) is run. Also
   use when a test fails and the tempting move is to change the test. Not for choosing test
   tools (that is tech-stack).
 ---
@@ -16,8 +18,8 @@ description: >-
 This is a way of approaching tests. It is guidance with reasons, not a rulebook. Use
 judgement. When the situation calls for something else, do that and say why in one line.
 
-**The owner**, throughout this skill, is the person accountable for the system: the one who
-asked for the work and approves what it spends.
+**The owner**, throughout this skill, is the person who actively maintains and works on the
+project. They approve what it spends.
 
 Where a project already has its own test layout or pipeline, use it. What follows is for
 projects that have none, and for judging whether an existing one does its job.
@@ -73,17 +75,17 @@ costs, not from its subject.
 | **Unit** | Every push | Anywhere: a laptop, the pipeline | Type check, lint, and the small tests | One process. No network, no disk | Automatically |
 | **Integration and deployment** | Every pull request | The pipeline only | One part through its real entry point; the migrations applied; the deployed change starting and answering | The test environment. Fakes for paid services | Automatically |
 | **Data, ML and end to end** | Nightly | The pipeline only, on a hosted machine | The pipeline over the mock data, the known-case set, model behaviour on the mock models, the split, one thin run through the whole system | The test environment. Fakes for paid services | Automatically |
-| **The same, paid** | Nightly, held | The pipeline only | Anything that boots a GPU host or makes paid calls | Real paid services | Only after the owner approves that run |
+| **The same, paid** | No schedule | The pipeline only | Anything that boots a GPU host or makes paid calls | Real paid services | By hand, by the owner, after the run's tests and a cost estimate are announced |
 
-**The test environment** is a hosted database and hosted storage set aside for tests. It holds
-mock data and mock models, never real client data, and it is not production, staging or
-anyone's development database. Every stage after unit runs against it, from the pipeline.
+**The test environment** is the preview environment: a hosted database and hosted storage
+that only tests and the previews of pull requests use. It holds mock data and mock models,
+never real client data, and it is not production, staging or anyone's development database. Every stage after unit runs against it, from the pipeline.
 These tests are not run against a local database or local files, and a pass on a laptop does
 not count for them.
 
 - A pull request also runs the unit stage. The nightly run is against `main`.
-- Each stage is one command. Only the pipeline holds the test environment's credentials, so
-  the stages after unit are run by pushing and reading the pipeline's result.
+- Each stage is one command. No laptop holds the test environment's credentials, so the
+  stages after unit are run by pushing and reading the pipeline's result.
 - A paid test that was not approved is reported as skipped, never as passed.
 - The stages, the cost rule and the pipeline files are in
   [references/stages-and-pipeline.md](references/stages-and-pipeline.md).
@@ -137,10 +139,12 @@ Read only what the task in front of you needs.
 | [references/stages-and-pipeline.md](references/stages-and-pipeline.md) | Deciding which stage a test belongs to, setting up or changing the pipeline, or a test would cost money. |
 | [references/test-layout.md](references/test-layout.md) | Creating the tests folder, adding a new kind of test, or moving tests. |
 | [references/data-and-ml.md](references/data-and-ml.md) | Testing a pipeline stage, a data set, a trained model, a prompt or an LLM step. |
+| [references/boundary-checks.md](references/boundary-checks.md) | A boundary of the system needs a check: imports, the one door to a database or a paid service, the one path for a costly side effect, a contract between parts, or access rules. |
 
 ## Companion skills
 
 - `tech-stack`: which test tools to use. This skill names a tool only as an example.
-- `architecture-design`: which boundaries of a system deserve a check.
+- `architecture-design`: which boundaries of a system deserve a check. How each is checked is
+  in [references/boundary-checks.md](references/boundary-checks.md).
 - `frontend`: the access rules of a web app and the test that proves their refusals.
 - `functional-coding`: writing the code under test.

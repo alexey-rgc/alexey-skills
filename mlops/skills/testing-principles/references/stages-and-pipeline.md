@@ -14,16 +14,18 @@ it cost?
 
 Every stage after unit runs against one hosted environment set aside for tests.
 
-- **What it is**: a hosted database and hosted storage of the same kind as production, used
-  for nothing but tests. It is not production, not staging and not a development database.
+- **What it is**: the preview environment. A hosted database and hosted storage of the same
+  kind as production, used only by tests and by the previews of pull requests. It is not
+  production, not staging and not a development database. No test points at those.
 - **What it holds**: mock data and mock models. Mock data is invented, small and shaped like
   the real thing. A mock model is a tiny model with the real one's interface. No real client
   data goes in.
 - **How it is filled**: from the repository, by one script, from `tests/seed/`. The script can
   rebuild the whole environment from nothing, so nobody edits it by hand.
-- **Who reaches it**: the pipeline. Its credentials live in the pipeline's secrets and nowhere
-  else. Laptops keep pointing at their own local stack for development, and no laptop points
-  at the test environment.
+- **Who reaches it**: the pipeline, and the preview deployment of each pull request. Its
+  credentials live in the pipeline's secrets and in the hosting platforms' preview settings,
+  and nowhere else. Laptops keep pointing at their own local stack for development, and no
+  laptop points at the test environment.
 - **Shared, so runs take turns**: one pipeline run uses it at a time. Each run also writes
   under its own run id and reads only that, so a leftover row from an earlier run cannot make
   a test pass or fail.
@@ -60,7 +62,9 @@ Runs the unit stage first, then these two, in the pipeline, against the test env
 ### Data, ML and end to end: nightly
 
 Runs against `main`, in the pipeline, on a hosted machine, against the test environment. The
-run starts by rebuilding the test environment from `main`'s migrations and the seed.
+run starts by rebuilding the test environment from `main`'s migrations and the seed, and by
+deploying `main` to the preview environment on a branch kept for that. The end-to-end tests
+run against that deployment, never against staging or production.
 
 - **Data** (`tests/data/`): the mock data checked against its written expectations; the
   known-case set pushed through the real pipeline.
@@ -68,7 +72,8 @@ run starts by rebuilding the test environment from `main`'s migrations and the s
   cheap training checks on a tiny sample, evaluation sets for prompts and models.
 - **End to end** (`tests/e2e/`): one thin run per main path through the whole deployed system,
   on a tiny input. For a web app, the main journeys in a browser.
-- The free part starts by itself. The paid part waits (below).
+- The free part starts by itself. The paid part has no schedule and waits for the owner
+  (below).
 
 ## Tests that cost money
 
@@ -78,8 +83,9 @@ host, a paid model or API call, a paid outside service.
 - **A paid test is marked as paid** and is left out of every automatic run by default.
 - **Automatic stages hold no credentials for paid services.** A paid test that someone forgot
   to mark then fails instead of spending.
-- **The paid run says what it will do before it does it**: which tests, and an estimate of the
-  cost. It starts only when the owner approves that run. One approval covers one run.
+- **The paid run is announced before it starts**: which tests, and an estimate of the cost. It
+  has no schedule. The owner starts it by hand, and starting it is the approval. One start
+  covers one run.
 - **Each paid test carries its own cap in code**: the most items it will send, the most it
   will spend.
 - **The free checks come first.** A paid training or evaluation run starts only after the
@@ -97,7 +103,7 @@ calls.
 ├── push.yml             every push: the unit stage
 ├── pull-request.yml     every pull request: unit, then deployment and integration
 ├── nightly.yml          on a schedule, against main: the free data, ML and end-to-end tests
-└── nightly-paid.yml     the paid tests; started only by the owner
+└── nightly-paid.yml     the paid tests; no schedule, started by hand by the owner
 ```
 
 The shape the four files share is in [examples.md](examples.md).

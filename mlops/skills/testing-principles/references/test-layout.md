@@ -75,7 +75,7 @@ at the root, because it tests the parts together.
 | `integration/` | It runs one part against the test database or storage. | Pull request |
 | `data/` | It runs the pipeline over the mock data set, or the known-case set through the pipeline. | Nightly |
 | `ml/` | It needs a model (a mock one, or the real one in a paid test), the split, or a training or evaluation run. | Nightly |
-| `e2e/` | It runs the whole deployed system, or a browser against the deployed app. | Nightly |
+| `e2e/` | It runs the whole system, or a browser against the app, as deployed from `main` to the preview environment. | Nightly |
 
 A test of data-handling code on ten invented rows is a unit test. The folder follows what the
 test touches, not what it is about.
