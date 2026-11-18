@@ -1,7 +1,7 @@
 # Runtime and failure
 
 Read this when the design has background jobs, queues, long or GPU work, calls to other
-services, configuration or secrets.
+services, configuration or secrets, or when deciding what runs in which environment.
 
 ## Fallback paths
 
@@ -32,9 +32,10 @@ Start here, because this is where designs written by agents grow the most unneed
 - **A job that runs longer than a few minutes can restart**: it saves its progress to
   durable storage and resumes from the last save. Without that, the cost of a failure grows
   with the length of the job.
-- **A long job leaves a durable record of its progress**: what is done, what is left
-  and its current state, readable by anyone after either end has restarted. A live stream is a
-  convenience on top of the record, never the only source.
+- **A job that can run over a minute leaves a durable record of its progress**: what is done,
+  what is left and its current state, readable by anyone after either end has restarted. A
+  live stream is a convenience on top of the record, never the only source. A shorter job may
+  only stream.
 - **A job's status is a set of explicit states**, with end states that never change
   afterwards. Missing information is "unknown". A job is marked stale before it is declared
   lost.
@@ -65,6 +66,23 @@ Start here, because this is where designs written by agents grow the most unneed
   never written, printed, committed or asked for. An example file lists variable names only.
 - **Starting costly work requires a credential, checked at the trigger**.
   Static secrets are enough to begin with.
+
+## Environments
+
+- **Three environments, told apart by what they do.** Preview proves the code, on mock data,
+  and spends nothing. Staging makes and proves: training, fine-tuning, and a major change
+  tried whole, on real data. Production runs what is proven.
+- **Staging is not a lesser environment.** It holds real data, spends real money and makes
+  things that cannot be rebuilt cheaply. Every rule for production holds there. What differs
+  is what it does, not how carefully.
+- **Code moves by merge. A model moves by being published** ([ml-systems.md](ml-systems.md)).
+  A major change reaches production through staging.
+- **Each environment keeps its own data store, and data crosses between them as files.**
+  Production exports a snapshot with an identifier. Staging reads the file, never production's
+  live tables. An environment's data is written only by that environment.
+- **Staging does one thing at a time.** Nothing is deployed to it while a long run is live.
+- **Nothing outside staging and production sees real data or spends money.** A check that
+  needs either is not a preview check.
 
 ## Knowing it works
 

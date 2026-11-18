@@ -45,7 +45,7 @@ Not optimised: concurrency, more than one user.
 | Failure | How it is reduced | Evidence |
 | --- | --- | --- |
 | The host is reclaimed at minute 30 and the run starts again from zero. | Checkpoint every 5 minutes to object storage; resume from the last one. | Kill the host at minute 12 of a test run. It resumes from minute 10 or later. |
-| The job crashes and the host bills overnight. | The host shuts itself down when the job exits and after 20 idle minutes. | Crash the job on purpose. The host is off within 25 minutes. |
+| The job crashes and the host bills overnight. | The job that powers the host on powers it off when it ends and checks with the provider that it is off. A watchdog every 20 minutes powers off a host with no live job. | Crash the job on purpose. The provider shows the host off within 25 minutes. |
 | The remote model differs silently because of library versions. | Same lockfile on both sides; compare scores on the reference order before first real use. | Scores within 0.5 points. |
 
 ## Options
@@ -84,9 +84,9 @@ flowchart LR
 1. **Core.** Scope: the reference order, started by hand. The job runs on the host through the
    existing command and brings back the model and logs. About two days. Done when one run
    completes end to end.
-2. **Make it right.** Checkpoints, resume and the self-shutdown. Done when the three risk
-   checks above pass.
-3. **Extension.** The host starts and stops automatically. The CLI shows the progress row.
+2. **Make it right.** Checkpoints, resume, and the power-off with its check and its watchdog.
+   Done when the three risk checks above pass.
+3. **Extension.** The host is powered on automatically. The CLI shows the progress row.
 
 Not planned: a queue, more than one host.
 

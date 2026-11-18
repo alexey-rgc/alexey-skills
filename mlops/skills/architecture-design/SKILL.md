@@ -18,8 +18,8 @@ rulebook. Use judgement. When the situation calls for something else, do that an
 one line. If following a point here would make the system more complicated without reducing a
 risk you can name, the point does not apply.
 
-**The owner**, throughout this skill, is the person accountable for the system as a whole: the
-one who asked for the work and approves its design. On a team it is whoever holds the decision
+**The owner**, throughout this skill, is the person who actively maintains and works on the
+project. They approve its design. On a team it is whoever holds the decision
 for the part in question. If it is not clear who that is, ask before any design work starts.
 
 Where a project already has its own place and form for design docs, decision records or lists
@@ -170,6 +170,9 @@ Runtime ([references/runtime-and-failure.md](references/runtime-and-failure.md))
 - A job runs through the same entry point and code path wherever it runs.
 - Every call to another service has a timeout. Retries happen at one layer only.
 - Configuration and secrets live outside the code. Secrets are referred to by name only.
+- Three environments, told apart by what they do: preview proves the code, staging makes and
+  proves, production runs what is proven. A model is built on staging and published to
+  production.
 
 ## Where agents go wrong here
 
@@ -197,8 +200,8 @@ Read only what the task in front of you needs.
 | [references/design-doc-example.md](references/design-doc-example.md) | You want to see one finished design doc. |
 | [references/boundaries.md](references/boundaries.md) | Deciding the parts, the packages, the deployed units and what may depend on what. |
 | [references/data-and-contracts.md](references/data-and-contracts.md) | The design stores data, passes data between parts, changes a schema or sets access. |
-| [references/runtime-and-failure.md](references/runtime-and-failure.md) | The design has background jobs, queues, GPU work, calls to other services or secrets. |
-| [references/ml-systems.md](references/ml-systems.md) | The design trains or serves a model, buys answers from a paid model, or stores human judgements. |
+| [references/runtime-and-failure.md](references/runtime-and-failure.md) | The design has background jobs, queues, GPU work, calls to other services or secrets, or decides what runs in which environment. |
+| [references/ml-systems.md](references/ml-systems.md) | The design trains, publishes or serves a model, buys answers from a paid model, or stores human judgements. |
 | [references/decisions-and-diagrams.md](references/decisions-and-diagrams.md) | Recording a decision, drawing the system, or reviewing a design. |
 | [references/changing-a-system.md](references/changing-a-system.md) | Replacing or migrating a system that is in use. |
 | [references/repo-layout.md](references/repo-layout.md) | Laying out a repository for a system that needs modularity, or promoting a prototype. |
@@ -208,7 +211,7 @@ Read only what the task in front of you needs.
 - `functional-coding`: implementing or adjusting a part inside an existing structure.
 - `testing-principles`: a boundary worth keeping deserves a check that fails when it is broken
   (an import check, a test on who may write where). How to write and trust such checks belongs
-  there.
+  there, and so does the layout of the tests folder.
 - `tech-stack`: which products to use, and the repository layout with ready-to-copy templates.
   This skill says what a part must do, not which product does it. The layout in
   [references/repo-layout.md](references/repo-layout.md) follows that skill's.

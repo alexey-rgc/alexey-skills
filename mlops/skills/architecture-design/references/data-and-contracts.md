@@ -59,8 +59,15 @@ access.
 A project's own access and security rules come first. Where it has none yet, these hold:
 
 - Decide who may read and write each kind of data before choosing a structure.
-- Each part and each job runs under a role with the least access it needs. A stage
-  that only reads gets read-only credentials.
+- There are two tiers of access. Operators are the owner and the project's own programs: its
+  jobs, pipeline stages and services. They have the same access across everything the project
+  holds. Everyone else, people and outside systems alike, gets selective access.
+- Selective access is set per kind of user, by policy. Each kind of user is a role, and
+  policies on the tables and stored files say what that role may read and write. A new kind
+  of user means a new set of policies. Nobody gets an access of their own: no grant for one
+  person, and no credential made for one user or one outside system.
+- Which of the project's own programs writes which table is a rule of the design, one writer
+  per table. It is not kept by giving each program its own credential.
 - Everything sits behind the sign-in, data included. No data ships in a public
   file or in the application bundle.
 - A new table starts with no write access for the roles browsers use. Access

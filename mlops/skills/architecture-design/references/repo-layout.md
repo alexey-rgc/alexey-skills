@@ -10,6 +10,8 @@ or restructure an existing repository to match this.
 The folder names are the ones the `tech-stack` skill uses. That skill also holds a
 ready-to-copy starting point for each size below, and says which product fills each folder.
 If this file and `tech-stack` ever disagree on where something goes, `tech-stack` is right.
+The tests folder follows the `testing-principles` skill, and that skill is right about
+anything under `tests/`.
 
 ## Two kinds of work, kept apart
 
@@ -57,16 +59,25 @@ repo/
 ├── docs/
 │   ├── design/              the system overview and the design docs
 │   └── decisions/           one file per decision
-├── tests/
-│   ├── architecture/        boundary checks: imports, who may write where
-│   ├── contracts/
-│   ├── acceptance/          end to end, on the reference scope
-│   └── fixtures/
+├── scripts/               what is run by hand or by the test pipeline
+├── tests/                 what runs against the test environment; small tests sit
+│   │                      beside each app, sidecar and package, in its own tests/unit/
+│   ├── integration/         one part through its real entry point
+│   ├── deployment/          migrations applied, the deployed change starts, access refused
+│   ├── data/                the pipeline over the mock data, the known cases
+│   ├── ml/                  model behaviour, the split, training checks
+│   ├── e2e/                 one thin run per main path, on the reference scope
+│   └── known-cases/, seed/, support/
+├── .github/workflows/     the test pipeline: one file per stage
 ├── experiments/           prototypes and one-offs; nothing imports from here
 ├── logs/ state/ outputs/ checkpoints/ models/     local run data, not committed
 ├── .env.example           variable names only, no values
 └── README.md, AGENTS.md   short; they point to docs/, they do not restate it
 ```
+
+The tests folder is the monorepo form from `testing-principles`: one folder per kind of test,
+and a stage of the pipeline runs a folder. In a single app every kind sits under the one
+`tests/`, `unit/` included.
 
 A package used from more than one language is still one package. The TypeScript code is the
 package itself and the Python code sits in a `python/` folder inside it, for example
@@ -110,5 +121,5 @@ beside the web app, a GPU service beside the pipeline. The code both need moves 
 
 A folder is created with its first file, never ahead of it. Which product fills each folder
 (the web framework, the database, the job runner, the GPU provider) is a `tech-stack` matter
-and is left out here on purpose. The two names above that come from a product, `trigger/` and
-`supabase/`, are folder names taken from that skill so the two agree.
+and is left out here on purpose. The three names above that come from a product, `trigger/`,
+`supabase/` and `.github/workflows/`, are folder names taken from that skill so the two agree.
