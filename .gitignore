@@ -7,3 +7,6 @@ uv.lock
 
 # Source material and earlier drafts. They include private messages, so they stay out of Git.
 _sources/
+
+# Installable archives built from tagged or committed plugin source.
+/dist/

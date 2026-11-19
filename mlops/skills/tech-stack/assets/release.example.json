@@ -1,0 +1,14 @@
+{
+  "environments": {
+    "staging": {
+      "url": "https://training.example.org/health/release",
+      "expected": {"database": "202611190001", "tasks": "@commit"},
+      "models": false
+    },
+    "production": {
+      "url": "https://app.example.org/health/release",
+      "expected": {"web": "@commit", "database": "202611190001", "tasks": "@commit"},
+      "models": true
+    }
+  }
+}

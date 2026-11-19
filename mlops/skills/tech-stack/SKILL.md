@@ -46,7 +46,7 @@ A project carries only what its needs call for.
 | --- | --- |
 | Package manager and runtime | pnpm 11 and Node 24, pinned exactly |
 | Versions | Every dependency at one exact version; a monthly pull request moves them |
-| Repository | One GitHub repository with one lasting branch, `main`, which is the live code. Every change reaches it through a pull request whose checks must pass and whose branch must be up to date with `main`. Every platform deploys `main` from GitHub; nobody deploys by hand |
+| Repository | Only `main` feeds releases. Follow project and workspace branch rules, including direct commits where allowed and retained experiment branches. For the ML migration profile, require an up-to-date PR and passing preview checks. A change on `main` starts automated deployment |
 | Checks | Four stages on GitHub Actions. Automatic: unit on every push; integration and deployment on every pull request, with one run through the whole system. On demand only: the nightly test (data, ML and end to end) and the paid tests. The tools for each are under Testing, below |
 | Secrets and variables | Platforms hold the values. Env files sit at the repository root only: `.env.example` (names, committed) and the ignored `.env.local` and `.env.staging`. Production has no file: its values live on the platforms only, and no laptop holds its key. Preview has no file either: its values live on the platforms and in GitHub. A pre-commit scan catches credentials |
 | Project record | `rgc-engineering.yaml` at the root. A choice that differs per project (the GPU provider, for one) goes under `choices` |
@@ -54,8 +54,7 @@ A project carries only what its needs call for.
 
 ## Environments
 
-Every project except a one-off has three. `architecture-design` has the reasoning (its
-runtime reference).
+The ML migration uses the profile below. Add the training and evaluation environment when a project builds models on real data. A static site can use preview and production alone.
 
 | | Preview | Staging | Production |
 | --- | --- | --- | --- |
@@ -66,14 +65,10 @@ runtime reference).
 | The exchange folder | Not reached | Reads snapshots, writes bundles | Writes snapshots, reads bundles |
 | Vercel | Preview | A custom environment that follows `main` | Production |
 | Trigger.dev | Preview branches | Staging, following `main` | Prod |
-| Spending | None, except the paid test run the owner starts | Builds, up to the cap set with the method; experiments, up to the cap approved with each | Inference |
+| Spending | Budgeted preview compute and storage. Model calls and GPU tests require the paid run | Builds and experiments have approved caps | Inference |
 
-- **`main` is the live code, and the only lasting branch.** A merge to it deploys to staging
-  and to production. Supabase's GitHub integration applies the new migrations to production,
-  and the same migrations are applied to staging.
-- **A merge needs its checks.** GitHub is set to require the pull-request checks and an
-  up-to-date branch before merging. Those checks include one run through the whole system on
-  the pull request's own preview, so no further check stands between the merge and going live.
+- **A merge authorizes deployment.** Apply backward-compatible migrations before starting code that needs them. Configure each platform to receive the same release commit. Check the actual database revision, web deployment, task version and model in use after rollout. The observed record shows which parts arrived and alerts the operator on a mismatch. This runs automatically.
+- **The preview checks run before merge.** Use the PR head SHA to resolve its preview and require an up-to-date branch under the migration profile. The release adapters, CI setup, immutable bundle schema and deployment receipt are in [the release workflow](references/release-workflow.md).
 - **Undoing a deploy is one action on each platform**: Vercel's instant rollback, and
   promoting the previous version on Trigger.dev. A migration is not undone: a later
   migration corrects it.
@@ -82,13 +77,8 @@ runtime reference).
   one path for spending. No test points at it.
 - **The exchange folder.** Production and staging never read each other's database. They pass
   files through one private bucket in Supabase Storage, kept in a small Supabase project of
-  its own that holds nothing else: snapshots from production, bundles from staging.
-  Production and staging each hold that project's key, and neither holds the other's. The
-  engineering team reaches it like any other Supabase project. No GPU provider's storage is
-  used for it. A GPU host fetches what it needs from the bucket when its job starts, and
-  writes its results back to it. A snapshot reaches a laptop through a signed link that
-  expires within the hour, for a local stack. `.env.local` still never points at a hosted
-  project.
+  its own for snapshots, candidate bundles and isolated experiment results.
+  Each workload signs in to the exchange project under its own restricted identity. The production exporter writes snapshots. The trusted build publisher reads snapshots and writes candidate bundles. The production importer reads candidates and activates verified bundles. Each experiment reads one assigned snapshot and writes only its own result prefix. A GPU job receives only its run credentials or scoped links. A local snapshot has a recorded deletion date and stays outside Git. Use the supplied [exchange policies](assets/exchange-access.sql).
 - **A model goes live by itself when its build's checks are green**, as `architecture-design`
   describes. Production never trains.
 - **Backups.** Production and staging have Supabase's database backups on. Those do not cover
@@ -171,7 +161,7 @@ that comes with it.
 
 | Layout | Template | What it holds |
 | --- | --- | --- |
-| One-off | `templates/one-off/` | A short `src/`, an empty `scripts/`, uv. Its `.gitignore` leaves out only what tools create: everything else in the repository is committed |
+| One-off | `templates/one-off/` | A short `src/`, an empty `scripts/`, uv. Its `.gitignore` protects snapshot and result directories; code and cleared fixtures are committed; real data and client outputs stay outside Git |
 | One Python app | `templates/single-app-python/` | One package under `src/` with one entry point, a unit test, an empty `scripts/`, uv, ruff, pyright, pytest, and the four pipeline files |
 | One TypeScript app | `templates/single-app-typescript/` | The root files that go around a Next.js app made with `create-next-app`, an empty `scripts/`, and the four pipeline files |
 | Monorepo | `templates/monorepo/` | The tree above: root configuration for pnpm, Turborepo, Biome and uv, a described folder for every app, sidecar and package, one worked Python sidecar (`sidecars/pipeline/`) to copy the pattern from, an `experiments/` folder with the charter, and the four pipeline files |
@@ -254,23 +244,15 @@ without Trigger.dev. It still records its metrics in TensorBoard.
 
 ### Access
 
-- Two tiers. Operators are the owner and the project's own programs (tasks, Python steps, GPU
-  services): they have the same access everywhere, the person through the `owner` role and
-  the programs through the secret key. Everyone else gets what the row-level security policies
-  for their role allow. No key, grant or policy is made for one person or one outside system.
-- Each environment has its own keys. Production's are on production's platforms only, and no
-  laptop holds its secret key. Staging's may also sit in the ignored `.env.staging` of a
-  person who runs experiments there. In production the owner works signed in, through the app
-  or the command line, with the `owner` role.
+- People sign in under their app roles. Server workloads receive the access their work requires. Keep the broad service client in trusted operations that need it. The exchange and production release worker use the restricted identities in the release workflow.
+- Each environment has its own credentials. Production secrets stay on production platforms. An experiment may receive expiring run credentials or scoped links in its local settings. Never hand it the general staging, publisher or importer secret.
 - Every read and write of a row goes through a Supabase client, as an identity that Supabase
   Auth issued or with a Supabase key. No Postgres connection string in application code and no
   direct connection to the rows.
 - Sign-in is Supabase Auth.
 - Row-level security is on for every table. The browser reads and writes rows directly, as the
   signed-in user. Anything that needs a secret or a check goes through a Server Action.
-- Code with no user behind it (a task, a Python step, a GPU service) uses the Supabase client
-  with the secret key, in server-only files. An import check keeps that client out of anything
-  shipped to a browser.
+- A background worker uses its own workload identity where permissions differ. Privileged server clients stay in server-only files. An import check keeps them out of anything shipped to a browser.
 - Keys are the publishable and the secret key, never the legacy `anon` and `service_role`.
 - The clients live in `packages/db`, each with a stated identity: browser session, Next.js
   server session, Node, the service client, and Python in `packages/db/python`.
@@ -439,9 +421,9 @@ stage it runs in.
 | A preview database filled from real data; one preview database shared by every pull request | A database branch per pull request, built from the migrations and the seed |
 | A nightly schedule for the nightly test | It runs when someone starts it |
 | A bucket on the GPU provider for snapshots and bundles | The exchange folder, in Supabase Storage |
-| Training twice in every build to measure chance | The spread is measured once, when the method is adopted |
+| Training twice in every build to measure chance | Qualify representative scopes at adoption and score each routine build once on its actual snapshot |
 | Training or fine-tuning in production | A build on staging, published to production |
-| A `staging` or `preview` branch | One lasting branch, `main`; staging and production both run it |
+| A `staging` or `preview` branch | One release branch, `main`; record deployed revisions separately |
 | A second Python version for some programs | 3.11 everywhere |
 | A contract written by hand in each language | One JSON Schema file, with the types generated |
 | A production key in a file on a laptop | Signing in with the `owner` role |

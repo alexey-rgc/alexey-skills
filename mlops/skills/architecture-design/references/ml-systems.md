@@ -18,8 +18,7 @@ mixed input gives output that looks fine. The points below are where that happen
   shows why.
 - **"Same result" is a tolerance on a reference set.** Training does not repeat to the last
   digit, even on one machine. Before comparing a new host, library or method with the old one,
-  run one of them twice and measure the spread. The comparison has to land inside it. State the
-  metrics, the reference set and the tolerance before the runs, not after.
+  estimate variability on representative data and seeds. State the reference populations, metrics and tolerances before the runs.
 - **Output from a model below the agreed bar says so inside the file**: a field on every row,
   or the file's own metadata. A file name or a note does not travel with the data.
 - **Do not build hosting around a step whose method is still being decided.** When a model, a
@@ -55,37 +54,17 @@ is what one model serves: one product category, for example.
 
 ### Checking a model
 
-A method is the recipe: the base model, the training code and the settings. A change that
-alters what the model learns makes a new method. A fix that does not, such as a faster data
-loader, leaves the method as it is. Every scope
-built with the same method varies by chance in the same way, so the costly measuring is done
-once, when the method is adopted, and each build after that is checked cheaply against it.
+A method includes the base model, training code and settings that determine what it learns.
+At adoption the owner approves its qualified scopes, slice-level performance and evidence thresholds,
+and spend cap. Repeat training on representative scopes or explicitly narrow the qualification.
+An ordinary build trains once. Check the split on the actual snapshot and score paired predictions
+against frozen cases. Report proxy score, judge coverage and uncertainty per required slice.
+Every behaviour and known case must pass. Agreement with the previous model helps explain
+changes. A candidate can improve on it under the approved paired comparison.
 
-**Once, when a method is adopted.** This is the end of the experiment that proposed it:
-
-1. Train the new method twice on one scope. The difference between the two runs is the
-   spread: how much a result moves by chance alone.
-2. Score the model against silver labels: labels made by two judge models, kept only where
-   the two agree.
-3. Compare with the method in use, on the same data.
-4. The owner approves the method. With it they set a floor for each number a build reports,
-   no tighter than the spread allows, and the most one build may spend.
-
-These are written into the method's settings, a file under `config/`. They need no labels
-made by people. Where a
-project has such labels, the judges are scored against them once and the result is noted.
-
-**Every build.** Trained once, then:
-
-| Check | Green when |
-| --- | --- |
-| Behaviour tests and known cases, run on the new model | All pass |
-| Score against the silver labels, which the build makes for the scope inside its cap | At or above the method's floor |
-| Agreement with the scope's previous model | At or above the method's floor. Skipped when the scope has no previous model |
-| Spend | Under the method's cap. The build stops when it reaches it |
-
-All green: the model goes live and the owner is told. Anything red: it does not, and the
-owner is told which check and by how much.
+Use [model-evaluation](../../model-evaluation/SKILL.md) for the qualification record, runnable
+classifier evaluation and green/hold decision. A held build leaves the current bundle in use.
+For operating a released batch model, use the [batch operations runbook](batch-operations.md).
 
 ### A new scope on a settled method
 
@@ -106,7 +85,7 @@ when the method was adopted.
 ### A new method
 
 1. An experiment, on its own branch, on staging's data ([experiments.md](experiments.md)).
-2. It ends with the four steps under "Once, when a method is adopted".
+2. Qualify the new method under “Checking a model” above.
 3. The code is merged like any change. It must still run the models in force, which were
    made by the old method: the old way of loading or calling a model stays until no model in
    force needs it, listed as temporary code ([changing-a-system.md](changing-a-system.md)).

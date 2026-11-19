@@ -1,0 +1,24 @@
+name: Observe release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Observe deployed revisions
+        run: python3 scripts/observe_release.py config/release.json --sha "$GITHUB_SHA" --output release-record.json
+      - uses: actions/upload-artifact@v4.6.2
+        if: always()
+        with:
+          name: observed-release-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-record.json
+          if-no-files-found: error

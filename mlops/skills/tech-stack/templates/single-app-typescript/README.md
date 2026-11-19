@@ -18,13 +18,16 @@ This template holds only the files that go around a Next.js app. The app itself 
 4. Run `pnpm install` and commit `pnpm-lock.yaml`.
 5. Fill in `rgc-engineering.yaml` and trim `.env.example` to the names the code reads.
 6. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `nightly.yml` and
-   `nightly-paid.yml` until the project has its preview environment (Supabase branching
-   switched on for the repository), then bring each back from the template with the first
-   test of its stage. They call scripts the project adds to `package.json` at that point:
-   `test-environment:branch` (waits for a pull request's database branch and hands its URL
-   and keys, and the address of its preview, to the job), `test:deployment`,
-   `test:integration`, `test:nightly` and `test:paid`. Then set GitHub to require the
-   pull-request checks and an up-to-date branch before a merge.
+   `nightly-paid.yml` until the project has its configured preview services, then bring each back from the template with the first
+   test of its stage. The included preview resolver uses the workflow's PR and head SHA.
+   Set GitHub variable `TEST_PREVIEW_COMPONENTS` to the comma-separated services deployed here
+   (`database`, `web`, `tasks`). Set the matching provider variables and tokens listed in
+   the workflow, using a dedicated synthetic-data preview parent. See the plugin's
+   `tech-stack/references/release-workflow.md` for setup and acceptance checks.
+   Require the PR checks on an up-to-date branch when the project's merge policy uses PRs.
+   For a web app, install `@playwright/test` as an exact root dev dependency, set
+   `TEST_SMOKE_PATH` and `TEST_SMOKE_HEADING`, and adapt the browser journey to the app.
+   Add project commands `test:deployment`, `test:integration`, `test:nightly` and `test:paid` with their first tests.
 7. Delete this section.
 
 Tests are laid out in [tests/README.md](tests/README.md).

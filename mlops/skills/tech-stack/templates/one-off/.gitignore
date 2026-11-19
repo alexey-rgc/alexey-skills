@@ -1,6 +1,11 @@
-# A one-off keeps everything it holds: data, outputs and notes are committed with the code.
-# Only what tools create, and secrets, stay out.
+# Local tooling, credentials and project data
 .venv/
 __pycache__/
 .DS_Store
 .env*
+/snapshots/
+/data/
+/results/
+/outputs/
+/checkpoints/
+/models/

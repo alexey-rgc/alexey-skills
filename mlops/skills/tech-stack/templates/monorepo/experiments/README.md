@@ -5,7 +5,7 @@ lighter rules than the system: no design doc, no required tests, no lint limits 
 check. It keeps its own `pyproject.toml` and lockfile, outside the workspace, and may add a
 library the stack does not name (tell the owner in one line when adding it).
 
-What still holds: real data only as a snapshot, never production's tables or key; spending
+What still holds: real data only as a snapshot, with read access to the assigned snapshot and writes limited to this run’s result prefix; spending
 through the system's one path, under a cap the owner approved; nothing in the system imports
 from here; nothing made here is published or delivered.
 
@@ -24,7 +24,7 @@ Each experiment's `README.md` holds these lines, filled in before the first run:
 | Test data | Used for the final number only; nothing is chosen on it |
 
 After the runs it gains two more: the result beside the baseline, and the decision (promote,
-drop, or run again). Bulky outputs go in `<experiment>/results/`, which is not committed.
+drop, or run again). Record the deletion date for local copies. Bulky outputs go in `<experiment>/results/`, which is not committed.
 
 Promotion into the system is the owner's decision and means rewriting the useful part into an
 app, a sidecar or a package, with a contract and tests. Moving the folder is not promotion.

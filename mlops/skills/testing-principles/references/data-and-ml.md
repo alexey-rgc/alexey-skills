@@ -13,9 +13,7 @@ pipeline can be correct and the model poor, or the reverse, and the fixes differ
 
 **They are also answered in two places.** The tests in this file run in the test environment,
 on mock data and mock models, and prove the code. A model the project trains is checked in
-its build, on staging, where the real data is: the build runs the behaviour tests and the
-known cases on the new model and compares two numbers with floors set when the method was
-adopted (`architecture-design`, the ML reference). No test points at staging, and no model
+its build, on staging, with the real frozen snapshot. Use the [evaluation skill](../../model-evaluation/SKILL.md) for split checks, coverage, paired scores, uncertainty and mandatory cases. No test points at staging, and no model
 trained on real data is brought into the test environment. A hosted model behind a prompt is
 the one case a paid test may score, on invented or cleared cases.
 
@@ -59,7 +57,7 @@ it.
 - **Test the split**: no item, and no near-copy under the project's definition of
   "same item", sits in both training and test data. Leaked items make a model look better than
   it is, and nothing else reports it. In the nightly test, which is started whenever the
-  split or its rule changes.
+  split or its rule changes. Also check the actual membership and near-copy groups before training each official build.
 - **Where results vary between runs, fix the random seed if possible**. Otherwise
   assert within a stated tolerance or over several runs, and write down where the tolerance
   came from. An exact-match test on a random process fails for no reason, or gets loosened
@@ -80,9 +78,7 @@ it.
 
 Only code-graded checks block a change. A judge model (one asked to grade another model's
 output) is itself unverified until it has been compared with human labels, so its verdict
-informs the owner and does not gate a code change. A build uses judges differently: labels
-made by two judges that agree give each build a score, and the floor that score must reach
-was set by the owner when the method was adopted.
+informs the owner and does not gate a code change. A model build uses the qualified evaluation policy. Report all sampled cases, judge coverage and per-slice uncertainty with the proxy score.
 
 ## Experiments
 

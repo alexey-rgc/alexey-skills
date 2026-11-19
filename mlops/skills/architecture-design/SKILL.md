@@ -176,8 +176,7 @@ Runtime ([references/runtime-and-failure.md](references/runtime-and-failure.md))
 - Configuration and secrets live outside the code. Secrets are referred to by name only.
 - Three environments, told apart by what they do: preview tests the code on fake data,
   staging trains models on a copy of real data, production runs live. One branch, `main`, is
-  the live code. Code goes live by a merge that passed its checks, and a model by a build
-  that passed its checks.
+  the release source. Observe the deployed revisions after each rollout. A model goes live when its build passes the qualified evaluation policy.
 
 ## Where agents go wrong here
 

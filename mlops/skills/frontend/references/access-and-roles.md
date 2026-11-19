@@ -14,8 +14,7 @@ Their meaning is the same in every project. A project uses only the ones it need
 - Access is set per role, never per person. Everyone who holds a role gets exactly what that
   role gets in this project. What a contributor, a reviewer and a guest reach differs from
   project to project and is written once, in the access table below.
-- There are two tiers. The `owner` role, and the project's own programs with the secret key,
-  have the same access everywhere. Every other role gets only what its policies allow.
+- App roles govern signed-in people. Workload credentials are scoped independently. An experiment or build cannot gain production activation rights through an app role.
 - An outside system that needs access signs in like a person and holds one of the roles, so
   the same policies cover it. It gets no key of its own, and never the secret key.
 - A guest is a signed-in, invited person with the `guest` role, the lowest level of access.

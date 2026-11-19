@@ -10,6 +10,8 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+  checks: read
 
 jobs:
   unit:
@@ -30,8 +32,6 @@ jobs:
     timeout-minutes: 15
     # No shared database here: each pull request has its own branch, so runs do not take turns.
     env:
-      # Lets the script below read this pull request's database branch. Nothing else.
-      TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
       TEST_PULL_REQUEST: ${{ github.event.pull_request.number }}
       TEST_RUN_ID: pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
       # No credential for a paid service here, on purpose.
@@ -39,13 +39,22 @@ jobs:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.3.3
       - run: uv sync --locked
-      # The project writes this script. branch waits until Supabase has built this pull
-      # request's database branch from its migrations and the seed, then writes the branch's
-      # URL and keys into this job's environment as TEST_SUPABASE_*, and the address of this
-      # pull request's preview deployment as TEST_APP_URL.
-      - name: Wait for this pull request's database branch
-        run: uv run python scripts/test_environment.py branch
+      - name: Resolve this commit's preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_PREVIEW_COMPONENTS: ${{ vars.TEST_PREVIEW_COMPONENTS }}
+          TEST_SUPABASE_PROJECT_REF: ${{ vars.TEST_SUPABASE_PROJECT_REF }}
+          TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
+          TEST_VERCEL_PROJECT_ID: ${{ vars.TEST_VERCEL_PROJECT_ID }}
+          TEST_VERCEL_TEAM_ID: ${{ vars.TEST_VERCEL_TEAM_ID }}
+          TEST_VERCEL_TOKEN: ${{ secrets.TEST_VERCEL_TOKEN }}
+          TEST_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: python3 scripts/test_environment.py branch --pr "$TEST_PULL_REQUEST" --sha "$TEST_HEAD"
       - name: Deployment tests
         run: uv run pytest tests/deployment
       - name: Integration tests
         run: uv run pytest tests/integration
+      - name: Confirm preview still represents the tested PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/pulls/$TEST_PULL_REQUEST" --jq .head.sha)" = "$TEST_COMMIT_SHA"

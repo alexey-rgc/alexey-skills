@@ -64,7 +64,7 @@ Start here, because this is where designs written by agents grow the most unneed
   included. The repository could be made public without leaking anything.
 - **Production's keys are held by production's own programs and nowhere else**: on no
   laptop and in no other environment. A person works in production signed in, with their
-  role. Staging's keys may also be held by the people who run experiments there.
+  role. An experiment receives only its scoped run access.
 - **A secret is referred to by its name and where it lives**. Its value is
   never written, printed, committed or asked for. An example file lists variable names only.
 - **Starting costly work requires a credential, checked at the trigger**.
@@ -78,15 +78,8 @@ Start here, because this is where designs written by agents grow the most unneed
 | What happens there | Tests. Each pull request gets its own copy | Models are trained and experiments run | The live code and the live models run. It never trains |
 | Code it runs | The pull request's branch | `main`. An experiment brings its own code, as a script on a host of its own | `main` |
 
-- **`main` is the live code, and the only lasting branch.** Staging and production both run
-  it. Every other branch is work in progress: it runs in preview, or on staging as an
-  experiment.
-- **Code goes live by merging, and a merge needs its checks.** Who may merge is the project's
-  rule; where it has none, the owner merges. A pull request's checks
-  include one run through the whole system, on fake data. A branch must be up to date with
-  `main` before it merges, so what was checked is what goes live. Undoing is switching back
-  to the version before. A schema change goes out with the merge, so it must work with the
-  code that was running before it ([data-and-contracts.md](data-and-contracts.md)).
+- **Only `main` feeds releases.** Follow the project's branch and merge policy. A retained experiment branch records research. For a batch ML project, staging is its training and evaluation environment. Projects that only serve an app can use preview and production.
+- **A change on `main` authorizes the deploy.** The migration profile requires an up-to-date PR and a whole-system check on synthetic data before merge. Apply compatible migrations before dependent code. Observe the live revisions in every configured environment after rollout, including the active and loaded bundle when serving models. Record differences and alert the operator. Keep rollback compatible with the deployed schema.
 - **A model goes live by a build that passed its checks** ([ml-systems.md](ml-systems.md)),
   never through a branch.
 - **Staging runs two kinds of work: builds and experiments.** A build trains a model for
@@ -100,15 +93,12 @@ Start here, because this is where designs written by agents grow the most unneed
   things that cannot be rebuilt cheaply. Access, backups and the one path for spending hold
   there as in production.
 - **Production and staging never read each other's database.** They pass two kinds of file
-  through one exchange folder that holds nothing else and belongs to neither. Production puts
+  through an independent exchange project. Experiments have a separate results prefix there. Production puts
   in a copy of its data (a snapshot). Staging puts in a finished model with its record (a
-  bundle). Each file has an identifier that is never reused, and a hash. Each side holds the
-  key to the folder, and neither holds the other's key.
-- **A snapshot may be downloaded to a laptop** through a link that expires, to check
-  something or to experiment on a local stack. Preview never holds real data, and no laptop
-  holds production's key.
-- **Nothing in preview sees real data, and nothing there spends money** except a paid test
-  run the owner starts.
+  bundle). Each file has an identifier that is never reused, and a hash. Each workload has a scoped
+  identity for its operation. Experiments receive read access to a single snapshot and write access to a run-specific results prefix. Only trusted builds publish eligible candidates. Only the production importer can activate them.
+- A signed download link expires within an hour. Assign downloaded snapshots and their derivatives a deletion date, keep them outside Git and remove them from local storage on expiry.
+- Preview uses synthetic data and budgeted CI infrastructure. Keep model and GPU credentials out of automatic tests.
 
 ## Knowing it works
 

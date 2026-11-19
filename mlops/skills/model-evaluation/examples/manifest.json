@@ -1,0 +1,116 @@
+{
+  "version": 1,
+  "method": "classifier-v1",
+  "scope": "sample-category",
+  "qualified_scopes": [
+    "sample-category"
+  ],
+  "snapshot": "snapshot-18",
+  "incumbent": "model-7",
+  "judges": [
+    {
+      "model": "judge-a-v1",
+      "prompt": "rubric-v2"
+    },
+    {
+      "model": "judge-b-v2",
+      "prompt": "rubric-v2"
+    }
+  ],
+  "limits": {
+    "overall": {
+      "min_scored": 3,
+      "min_score": 0.4,
+      "min_coverage": 0.7,
+      "min_delta": -0.65
+    },
+    "standard": {
+      "min_scored": 3,
+      "min_score": 0.4,
+      "min_coverage": 0.7,
+      "min_delta": -0.65
+    }
+  },
+  "spend_cap": 5,
+  "rows": [
+    {
+      "id": "train-1",
+      "group": "item-1",
+      "split": "train"
+    },
+    {
+      "id": "val-1",
+      "group": "item-2",
+      "split": "validation"
+    },
+    {
+      "id": "case-3",
+      "group": "item-3",
+      "split": "test",
+      "kind": "proxy",
+      "slice": "standard",
+      "judges": [
+        "yes",
+        "yes"
+      ]
+    },
+    {
+      "id": "case-4",
+      "group": "item-4",
+      "split": "test",
+      "kind": "proxy",
+      "slice": "standard",
+      "judges": [
+        "yes",
+        "yes"
+      ]
+    },
+    {
+      "id": "case-5",
+      "group": "item-5",
+      "split": "test",
+      "kind": "proxy",
+      "slice": "standard",
+      "judges": [
+        "yes",
+        "yes"
+      ]
+    },
+    {
+      "id": "case-6",
+      "group": "item-6",
+      "split": "test",
+      "kind": "proxy",
+      "slice": "standard",
+      "judges": [
+        "yes",
+        "yes"
+      ]
+    },
+    {
+      "id": "case-7",
+      "group": "item-7",
+      "split": "test",
+      "kind": "proxy",
+      "slice": "standard",
+      "judges": [
+        "yes",
+        "no"
+      ]
+    },
+    {
+      "id": "case-8",
+      "group": "item-8",
+      "split": "test",
+      "kind": "known",
+      "expected": "yes"
+    },
+    {
+      "id": "case-9",
+      "group": "item-9",
+      "split": "test",
+      "kind": "behaviour",
+      "expected": "yes"
+    }
+  ]
+}

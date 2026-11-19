@@ -60,8 +60,7 @@ Runs the unit stage first, then these two, in the pipeline, against the test env
   are tested: a stage run twice, and once after an interruption, ends in one state and makes
   one paid call (counted on the fake).
 - **One run through the whole system**, on a tiny input, closes the deployment tests: the
-  main path of the pipeline, and for a web app the one journey that must work. A merge is
-  what goes live, so this run is the last check before it.
+  main path of the pipeline, and for a web app the one journey that must work. This run completes the pre-merge checks. Observe the actual deployed revisions after release.
 - **These checks are required before a merge**, on a branch that is up to date with the main
   branch.
 - **Budget**: about ten minutes.
@@ -85,7 +84,7 @@ it before merging a big change. An ordinary change does not wait for it.
 
 ## Tests that cost money
 
-**What counts as cost**: anything billed per use beyond the pipeline's own machine. A GPU
+**What counts as cost**: metered model, GPU and external service calls beyond the CI budget for the runner and ordinary preview infrastructure. A GPU
 host, a paid model or API call, a paid outside service.
 
 - **A paid test is marked as paid** and is left out of every automatic run by default.
