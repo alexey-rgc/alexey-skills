@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "method": "classifier-v1",
+  "scope": "sample-category",
+  "snapshot": "snapshot-18",
+  "incumbent": "model-7",
+  "manifest_sha256": "3a83812ec7e81bd6b1be1743235825326d31f7480900cc4728062e763578750c",
+  "candidate": "model-8",
+  "spend": 2,
+  "predictions": {
+    "case-3": {
+      "candidate": "yes",
+      "incumbent": "no"
+    },
+    "case-4": {
+      "candidate": "yes",
+      "incumbent": "yes"
+    },
+    "case-5": {
+      "candidate": "yes",
+      "incumbent": "yes"
+    },
+    "case-6": {
+      "candidate": "yes",
+      "incumbent": "yes"
+    },
+    "case-7": {
+      "candidate": "yes",
+      "incumbent": "yes"
+    },
+    "case-8": {
+      "candidate": "yes",
+      "incumbent": "yes"
+    },
+    "case-9": {
+      "candidate": "yes",
+      "incumbent": "yes"
+    }
+  }
+}

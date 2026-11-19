@@ -79,14 +79,10 @@ when    the model scores both
 then    the answers are the same (or moved the expected way)
 ```
 
-**Quality, reported.** For a paid run on a hosted model, and for a build's pass over the known cases.
-
-```
-given   the known cases, capped at a stated number
-when    the model answers them
-then    the score is written into the run's report for the owner
-        (the test asserts only that it ran and how many cases it sent)
-```
+**Quality and release.** A paid connectivity test reports how many cleared cases it sent.
+An official model build must also pass every known and behaviour case. A missing case, weak
+coverage or failed required slice holds the candidate, even when its overall score is high.
+A test for each failure should keep all the other checks green.
 
 ## Files that hold agreed answers
 

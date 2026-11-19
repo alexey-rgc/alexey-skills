@@ -13,7 +13,7 @@
     "test:integration": "uv run --all-packages pytest tests/integration",
     "test:nightly": "uv run --all-packages pytest tests/data tests/ml tests/e2e -rs",
     "test:paid": "uv run --all-packages pytest tests/data tests/ml tests/e2e -m paid --paid",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "node scripts/typecheck.mjs",
     "lint": "biome check .",
     "format": "biome format --write .",
     "lint:py": "uv run --all-packages ruff check . && uv run --all-packages ruff format --check .",

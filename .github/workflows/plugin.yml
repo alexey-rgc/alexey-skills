@@ -1,0 +1,21 @@
+name: Test MLOps plugin
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  acceptance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: mlops/skills/tech-stack/templates/monorepo/.nvmrc
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          version: 11.28.5
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv run --python 3.11 --with jsonschema==4.25.1 python -m unittest discover -s mlops/tests
+      - run: PG_BIN="$(pg_config --bindir)" bash mlops/tests/test_sql.sh
+      - run: PG_BIN="$(pg_config --bindir)" bash mlops/skills/frontend/templates/access/test/run.sh
+      - run: python3 mlops/tests/check_templates.py

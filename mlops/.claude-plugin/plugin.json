@@ -1,7 +1,7 @@
 {
   "name": "mlops",
-  "version": "1.10.0",
-  "description": "Working skills for MLOps projects. Holds architecture-design, tech-stack, frontend, testing-principles and functional-coding.",
+  "version": "1.11.0",
+  "description": "MLOps skills for architecture, stack and release workflows, frontend, testing, functional coding and model evaluation.",
   "author": {
     "name": "alexey-rgc"
   }

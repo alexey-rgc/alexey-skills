@@ -62,15 +62,13 @@ access.
 A project's own access and security rules come first. Where it has none yet, these hold:
 
 - Decide who may read and write each kind of data before choosing a structure.
-- There are two tiers of access. Operators are the owner and the project's own programs: its
-  jobs, pipeline stages and services. They have the same access across everything the project
-  holds. Everyone else, people and outside systems alike, gets selective access.
+- Use app roles for people. Give the experiment, official build and production release worker distinct workload identities scoped to their operations.
 - Selective access is set per kind of user, by policy. Each kind of user is a role, and
   policies on the tables and stored files say what that role may read and write. A new kind
   of user means a new set of policies. Nobody gets an access of their own: no grant for one
   person, and no credential made for one user or one outside system.
 - Which of the project's own programs writes which table is a rule of the design, one writer
-  per table. It is not kept by giving each program its own credential.
+  per table. Enforce publication and activation rights at the storage and database boundaries.
 - Each environment has its own keys. Production's are held only by the programs that run in
   production, on no laptop and in no other environment, and that is what keeps writes to
   production data inside production.

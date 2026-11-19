@@ -33,13 +33,13 @@ and do not restate it.
   bundle. It never goes to production. A session is one powered-on period of one host, with
   an end time set at the start.
   Whoever runs the experiment, a person or an agent, copies its folder to the host and starts
-  the script there, with staging's values.
+  the script there with a run-scoped identity that can read the selected snapshot and write its own results. Only the trusted build process can publish candidates.
 
 ## What still holds
 
 - **Real data only as a snapshot, read and never changed**: on staging, or downloaded to a
   local stack through a link that expires ([runtime-and-failure.md](runtime-and-failure.md)).
-  Never production's live tables, and never production's key.
+  Record a deletion date for downloaded snapshots and derived client outputs. Keep them outside Git.
 - **Spending goes through the system's one path**, under a cap for the experiment that the
   owner approved once, with its charter. A host is powered on through that path. A rented host has an end time set when it is powered on, and the watchdog powers
   it off then.

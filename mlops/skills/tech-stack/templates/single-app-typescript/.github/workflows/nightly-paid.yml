@@ -17,14 +17,14 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
+  checks: read
 
 jobs:
   paid:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      # Lets the script below read the pull request's database branch. Nothing else.
-      TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
       TEST_PULL_REQUEST: ${{ inputs.pull_request }}
       TEST_RUN_ID: paid-${{ github.run_id }}
       # Paid credentials: the ones this project's paid tests use, here and in no other file.
@@ -39,12 +39,16 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The project writes this script. branch waits until Supabase has built the pull
-      # request's database branch from its migrations and the seed, then writes the branch's
-      # URL and keys into this job's environment as TEST_SUPABASE_*, and the address of the
-      # pull request's preview deployment as TEST_APP_URL.
-      - name: Find the pull request's database branch and preview
-        run: pnpm test-environment:branch
+      - name: Resolve this commit's preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TEST_PREVIEW_COMPONENTS: ${{ vars.TEST_PREVIEW_COMPONENTS }}
+          TEST_SUPABASE_PROJECT_REF: ${{ vars.TEST_SUPABASE_PROJECT_REF }}
+          TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
+          TEST_VERCEL_PROJECT_ID: ${{ vars.TEST_VERCEL_PROJECT_ID }}
+          TEST_VERCEL_TEAM_ID: ${{ vars.TEST_VERCEL_TEAM_ID }}
+          TEST_VERCEL_TOKEN: ${{ secrets.TEST_VERCEL_TOKEN }}
+        run: python3 scripts/test_environment.py branch --pr "$TEST_PULL_REQUEST" --sha "$(git rev-parse HEAD)"
       - name: Record the announced estimate
         env:
           COST_ESTIMATE: ${{ inputs.cost_estimate }}

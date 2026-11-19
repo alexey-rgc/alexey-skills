@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Immutable model bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "bundle_id", "scope", "method", "snapshot", "commit", "files"],
+  "properties": {
+    "version": {"const": 1},
+    "bundle_id": {"type": "string", "minLength": 1},
+    "scope": {"type": "string", "minLength": 1},
+    "method": {"type": "string", "minLength": 1},
+    "snapshot": {"type": "string", "minLength": 1},
+    "commit": {"type": "string", "pattern": "^[a-f0-9]{40}$"},
+    "files": {
+      "type": "object", "additionalProperties": false,
+      "required": ["model", "outputs", "evaluation"],
+      "properties": {
+        "model": {"$ref": "#/$defs/file"},
+        "outputs": {"$ref": "#/$defs/file"},
+        "evaluation": {"$ref": "#/$defs/file"}
+      }
+    }
+  },
+  "$defs": {"file": {
+    "type": "object", "additionalProperties": false, "required": ["path", "sha256"],
+    "properties": {
+      "path": {"type": "string", "minLength": 1},
+      "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"}
+    }
+  }}
+}

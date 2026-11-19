@@ -87,7 +87,7 @@ database. Every stage after unit runs against it, from the pipeline. These tests
 against a local database or local files, and a pass on a laptop does not count for them.
 
 - A pull request also runs the unit stage.
-- **A merge is what goes live, so the pull request's checks are the gate.** They must pass,
+- **A merge authorizes deployment under the project’s PR policy.** They must pass,
   on a branch that is up to date with the main branch, before the merge.
 - **The nightly test keeps its name and has no schedule.** The person or agent doing the
   work starts it on a pull request, before merging a big change, which is what `architecture-design` sizes as
