@@ -78,7 +78,7 @@ costs, not from its subject.
 | **Integration and deployment** | Every pull request | The pipeline only | One part through its real entry point; the migrations applied; the deployed change starting and answering | The pull request's own test database. Fakes for paid services | Automatically |
 | **Release check** | Every merge to the main branch | The pipeline only | One or two thin runs through the whole deployed system. Passing is what switches the new version on | The test environment. Fakes for paid services | Automatically |
 | **Data, ML and end to end** (the broad run) | Nightly, and before a major change is merged | The pipeline only, on a hosted machine | The pipeline over the mock data, the known-case set, model behaviour on the mock models, the split, one thin run per main path | The test environment. Fakes for paid services | Automatically at night; by hand on the branch of a major change |
-| **The same, paid** | No schedule | The pipeline only | Anything that boots a GPU host or makes paid calls | Real paid services | By hand, by the owner, after the run's tests and a cost estimate are announced |
+| **The same, paid** | No schedule | The pipeline only | Anything that boots a GPU host or makes paid calls, to prove the paid path works | Real paid services | By hand, by the owner, after the run's tests and a cost estimate are announced |
 
 **The test environment** is the preview environment: hosted databases and hosted storage
 that only tests and the previews of pull requests use. Each pull request has a database of
@@ -90,7 +90,7 @@ not count for them.
 
 - A pull request also runs the unit stage.
 - An ordinary change is released on the release check alone. The broad run does not hold it
-  back. A major change, which is what `architecture-design` sizes as architecture work, also
+  back, though the two share one test database and take turns on it. A major change, which is what `architecture-design` sizes as architecture work, also
   passes the broad run on its branch before it is merged.
 - Each stage is one command. No laptop holds the test environment's credentials, so the
   stages after unit are run by pushing and reading the pipeline's result.

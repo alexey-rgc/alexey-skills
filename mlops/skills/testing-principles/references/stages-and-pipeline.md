@@ -73,7 +73,8 @@ is switched on.
   tiny input: the main path of the pipeline, and for a web app the one journey that must
   work.
 - **Runs**: in the pipeline, against the new commit deployed to the preview environment on a
-  branch kept for that, with the lasting test database.
+  branch kept for that, with the lasting test database rebuilt from the commit's migrations
+  and the seed.
 - **Budget**: minutes. It runs on every merge, so anything slower belongs to the broad run.
 - **A pass switches the version on. A fail leaves the version before it running**, and the
   owner is told. An ordinary change waits for nothing else.
@@ -110,7 +111,7 @@ host, a paid model or API call, a paid outside service.
   covers one run.
 - **Each paid test carries its own cap in code**: the most items it will send, the most it
   will spend.
-- **The free checks come first.** A paid training or evaluation run starts only after the
+- **The free checks come first.** A paid test, and a build on staging, start only after the
   cheap checks for the same code have passed.
 - **A paid test calls the real service from the pipeline's own machine**, where the
   credential is. A deployed preview holds no paid credential, so a paid test never goes

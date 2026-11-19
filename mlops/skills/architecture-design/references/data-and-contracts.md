@@ -28,9 +28,9 @@ access.
 - **Data that crosses a boundary between parts is a contract**: a table another app
   reads, a file, a job payload, a response. It has a written schema and a version. Once data
   has left the part that wrote it, it is read by code that part does not control.
-- **Define a contract once, as a JSON Schema file.** The types and validators each language
-  uses are generated from that file, never written by hand beside it. Hand-written copies
-  drift.
+- **Define a contract once, as a JSON Schema file.** The types each language uses are
+  generated from that file, and data is checked against the file itself or a validator
+  generated from it. Nothing is written by hand beside it. Hand-written copies drift.
 - **Check data against its contract where it enters a part**. Reject or set aside what
   fails, with a recorded reason. Never drop a record quietly.
 - **Some settings are contracts in disguise**. A rule that later work
@@ -71,8 +71,8 @@ A project's own access and security rules come first. Where it has none yet, the
   person, and no credential made for one user or one outside system.
 - Which of the project's own programs writes which table is a rule of the design, one writer
   per table. It is not kept by giving each program its own credential.
-- Each environment has its own keys, held only by the programs that run in it. Production's
-  key is on no laptop and in no other environment, and that is what keeps writes to
+- Each environment has its own keys. Production's are held only by the programs that run in
+  production, on no laptop and in no other environment, and that is what keeps writes to
   production data inside production.
 - Everything sits behind the sign-in, data included. No data ships in a public
   file or in the application bundle.

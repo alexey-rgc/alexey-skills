@@ -39,7 +39,8 @@ jobs:
       - run: uv sync --locked
       # The project writes this script. branch waits until Supabase has built this pull
       # request's database branch from its migrations and the seed, then writes the branch's
-      # URL and keys into this job's environment as TEST_SUPABASE_*.
+      # URL and keys into this job's environment as TEST_SUPABASE_*, and the address of this
+      # pull request's preview deployment as TEST_APP_URL.
       - name: Wait for this pull request's database branch
         run: uv run python scripts/test_environment.py branch
       - name: Deployment tests

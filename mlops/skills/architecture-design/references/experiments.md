@@ -11,8 +11,9 @@ and do not restate it.
 ## Where it lives
 
 - **One folder per experiment, `experiments/<name>/`, on its own branch** (`dev/<name>` where
-  the project has no naming of its own). A one-off repository is one experiment and follows
-  the same rules.
+  the project has no naming of its own). The branch is kept as the record when the experiment
+  ends, whether or not anything is promoted. A one-off repository is one experiment and
+  follows the same rules.
 - **Its own `pyproject.toml` and lockfile**, outside the system's workspace, so what it
   installs never touches the system's lockfile. It may import the system's packages.
 - **A library the stack does not name may be added at once.** Tell the owner in one line when
@@ -29,6 +30,8 @@ and do not restate it.
   branch. None of it reaches `main` except through promotion.
 - A training run here is an exploratory run, not a build: a script on a GPU host held for one
   session, with no service around it, no full pass and no bundle. It can never be published.
+  Whoever runs the experiment, a person or an agent, copies its folder to the host and starts
+  the script there, with staging's values.
 
 ## What still holds
 
@@ -68,9 +71,11 @@ depends on its output, it is deployed, or its output goes to a client. When you 
 happening, say so and ask the owner. Promotion is the owner's decision.
 
 Promotion means rewriting the useful part into an app, a sidecar or a package, with a contract
-and tests. Moving the folder is not promotion. From that point every rule applies in full:
+and tests. Moving the folder is not promotion. It is sized like any other change: a method
+that keeps the system's parts is a change inside the structure, and one that adds a part is
+architecture work. From that point every rule applies in full:
 the libraries it brought are approved or replaced, `functional-coding` and the lint limits
 hold, and the change reaches production like any other
 ([runtime-and-failure.md](runtime-and-failure.md), Environments). A new method then replaces a
-model in force one scope at a time, each through a build
-([ml-systems.md](ml-systems.md)).
+model in force one scope at a time, each through a build. Until a scope is rebuilt, the
+released code goes on running its old model ([ml-systems.md](ml-systems.md)).

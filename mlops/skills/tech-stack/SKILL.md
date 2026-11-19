@@ -64,7 +64,7 @@ its own data and keys. `architecture-design` has the reasoning (its runtime refe
 | Code it runs | Each pull request's branch, and `test`, which the release workflow moves to each new commit of `main` | `main`; a branch it is lent to for a trial; an experiment's branch, for that experiment's runs | The released commit of `main`, and nothing else |
 | Supabase | Database branches of the production project, which carry none of its data: one per pull request and a lasting one for `test`. Schema from the migrations, rows from the seed | Its own project: snapshots of real data, read-only | Its own project: real, live data |
 | Vercel | Preview | A custom environment, deployed by the release workflow | Production: built on merge, switched on by the release workflow |
-| Trigger.dev | Preview branches | Staging | Prod: deployed without promotion, promoted by the release workflow |
+| Trigger.dev | Preview branches | Staging | Prod: deployed without being switched on, then switched on by the release workflow |
 | Spending | None, except the paid test run the owner starts | Authorised per run, or per capped session for an experiment | Authorised, for inference |
 
 - **Preview is the test environment.** Its databases are built from the repository, so
@@ -77,18 +77,21 @@ its own data and keys. `architecture-design` has the reasoning (its runtime refe
   2. Vercel builds a production deployment that is not yet given the domain (automatic domain
      assignment is off), and the release workflow deploys the tasks with
      `trigger.dev deploy --skip-promotion`.
-  3. The release workflow moves `test` to the commit and runs the release check there.
-  4. It promotes both (`vercel promote`, `trigger.dev promote`) and deploys the same commit
-     to staging.
+  3. The release workflow rebuilds the `test` database from the commit's migrations and the
+     seed, moves `test` to the commit and runs the release check there.
+  4. It switches both on (the platforms call this promoting: `vercel promote`,
+     `trigger.dev promote`) and deploys the same commit to staging.
 
-  Rolling back is promoting the version before, on both platforms. A migration is not rolled
-  back: a later migration corrects it.
+  Rolling back is switching to the version before, on both platforms: the release workflow,
+  started by hand. A migration is not rolled back: a later migration corrects it. The same
+  workflow builds the image of each GPU service for the commit.
 - **Staging follows `main`, and has no branch of its own.** It holds three kinds of run. A
-  build makes a model for publishing, from a commit on `main`. An experiment's runs come from
-  its own branch. A trial runs a major change whole: the release workflow, started by hand
-  with a branch, lends staging to that branch, and started again with `main` gives it back.
-  Builds and experiments run side by side, each on its own GPU host, under its own run id.
-  Only one trial runs at a time.
+  build makes a model for publishing, from the released commit of `main`. An experiment's
+  runs come from its own branch. A trial runs a major change whole, before it is merged: the
+  owner starts the release workflow by hand with the branch, which lends staging to it, and
+  starts it again with `main` to give staging back. Builds and experiments run side by side,
+  each on its own GPU host, under its own run id. Only one trial runs at a time, and no build
+  starts while staging is lent.
 - **Staging is not a lesser environment.** It holds real data, spends real money and makes
   what cannot be rebuilt cheaply. Production's rules hold there in full: access, backups, the
   one path for spending. No test points at it.
@@ -97,15 +100,20 @@ its own data and keys. `architecture-design` has the reasoning (its runtime refe
 - **Each environment keeps its own database and its own keys. Data crosses as files, on a
   shelf.** Staging and production each have a private `shelf` bucket. Production puts
   snapshots on its shelf and staging puts bundles on its own. The receiver fetches one archive
-  through a signed link that expires within the hour. Neither holds the other's key.
+  through a signed link that expires within the hour. Neither holds the other's key. The
+  hand-over workflow carries the link: the owner starts it to build a scope (it has production
+  make the snapshot and starts the build on staging) and to publish a bundle (it starts
+  production's import). Starting a build there, with its cost estimate, is the approval of
+  that build's spend.
 - **A snapshot may be imported into a local stack** through the same kind of link, to check
   something or to experiment. `.env.local` still never points at a hosted project.
 - **Backups.** Production and staging have Supabase's database backups on. Those do not cover
   stored files, so every bucket that holds a source of truth, the shelves among them, is
   copied to a second place on a schedule. A restore of each is tried once before the project
   goes live, and again after the backup is changed.
-- On a Vercel plan without custom environments, staging is deployed as a preview with
-  variables scoped to it. Trigger.dev's free plan has no preview branches.
+- On a Vercel plan without custom environments, staging is a second Vercel project on the
+  same repository, deployed by the release workflow. Trigger.dev's free plan has no preview
+  branches.
 - A standard that keeps one shared preview database filled from real data is departed from
   here. Record that under `divergences` in `rgc-engineering.yaml`.
 
@@ -182,14 +190,14 @@ that comes with it.
 | Layout | Template | What it holds |
 | --- | --- | --- |
 | One-off | `templates/one-off/` | A short `src/`, an empty `scripts/`, uv. Its `.gitignore` leaves out only what tools create: everything else in the repository is committed |
-| One Python app | `templates/single-app-python/` | One package under `src/` with one entry point, a unit test, an empty `scripts/`, uv, ruff, pyright, pytest, and the five pipeline files |
+| One Python app | `templates/single-app-python/` | One package under `src/` with one entry point, a unit test, an empty `scripts/`, uv, ruff, pyright, pytest, the five pipeline files and the hand-over |
 | One TypeScript app | `templates/single-app-typescript/` | The root files that go around a Next.js app made with `create-next-app`, an empty `scripts/`, and the five pipeline files |
-| Monorepo | `templates/monorepo/` | The tree above: root configuration for pnpm, Turborepo, Biome and uv, a described folder for every app, sidecar and package, one worked Python sidecar (`sidecars/pipeline/`) to copy the pattern from, an `experiments/` folder with the charter, and the five pipeline files |
+| Monorepo | `templates/monorepo/` | The tree above: root configuration for pnpm, Turborepo, Biome and uv, a described folder for every app, sidecar and package, one worked Python sidecar (`sidecars/pipeline/`) to copy the pattern from, an `experiments/` folder with the charter, the five pipeline files and the hand-over |
 
 Each template's `tests/README.md` gives the tests folders in outline, and its
-`.github/workflows/` holds one file per stage. Only `push.yml` works on a new repository. The
-other four need the preview environment, so a new repository leaves them out until it has
-one.
+`.github/workflows/` holds one file per stage, and the hand-over. Only `push.yml` works on a new
+repository. The others need the preview environment, so a new repository leaves them out
+until it has one.
 
 ```bash
 cp -R <this skill's folder>/templates/monorepo/. <new repository>/
@@ -225,7 +233,8 @@ without Trigger.dev. It still records its metrics in TensorBoard.
 - **Provider.** A per-project choice, recorded under `choices` in `rgc-engineering.yaml`.
   Depending on availability it is currently Nebius or Scaleway.
 - **Training runs on staging, as one of two things.** A build makes a model for publishing:
-  it runs through the training service, from a commit on `main`, and ends in a bundle. An
+  it runs through the training service, from the released commit of `main`, and ends in a
+  bundle. An
   exploratory run belongs to an experiment: a script on a host held for one capped session,
   with no service around it and nothing published. In production a GPU host runs only
   inference with the model in force.
@@ -234,8 +243,9 @@ without Trigger.dev. It still records its metrics in TensorBoard.
   exploratory run is the one exception: the person running the experiment starts its script on
   the host directly.
 - **Code on the host.** A GPU service reaches its host as an image the pipeline builds for one
-  commit and pushes to GitHub's container registry. The host pulls it when it starts, and the
-  run records the commit. Nobody copies code to a host by hand for a build.
+  commit, in the release workflow, and pushes to GitHub's container registry. The host pulls
+  it when it starts, and the run records the commit. Nobody copies code to a host by hand for
+  a build.
 - **Power.** The task that powers a host on owns it and powers it off when its job ends. A
   scheduled watchdog task powers off any host with no live job and cleans up orphaned jobs.
   Each of the two then asks the provider whether the host is off, and reports it when it is
@@ -356,7 +366,8 @@ one kind of test, with the stage it runs in.
 | End to end | Nightly, and before a major change is merged | pytest starts the Trigger.dev tasks through its API, waits for the run and reads what it stored | Playwright: the main journeys against the `test` branch's preview |
 
 - **Runner.** GitHub Actions, one workflow file per stage: `push`, `pull-request`, `release`,
-  `nightly` and `nightly-paid`. Trigger.dev is what the end-to-end tests drive. It does not
+  `nightly` and `nightly-paid`. A sixth file, `handover`, is not a stage: the owner starts it
+  to build a scope or to publish a bundle. Trigger.dev is what the end-to-end tests drive. It does not
   run the checks.
 - **The preview environment.** What every stage after unit runs against, from the pipeline.
   A pull request's tests use that pull request's own database branch and its previews on
@@ -369,7 +380,8 @@ one kind of test, with the stage it runs in.
   preview environment.
 - **The release check.** One or two runs in `tests/release/`, minutes long, that go through
   the whole deployed system on the `test` branch. Passing them is what switches a version on.
-  An ordinary change waits for nothing else.
+  An ordinary change waits for no other stage. The release check and the broad run share the
+  `test` branch and take turns, so a release that lands during a broad run queues behind it.
 - **The broad run.** The `nightly` workflow: everything in `tests/data`, `tests/ml` and
   `tests/e2e`. It runs each night that `main` has moved, and it is started by hand on the
   branch of a major change, which is not merged until it passes. A major change is what
@@ -380,8 +392,9 @@ one kind of test, with the stage it runs in.
   The workflow asks for that estimate when it is started. No other workflow holds a credential
   for a paid service. A paid test calls the real provider from the pipeline's own machine,
   which is where the credential is, and not through a deployed task. It proves the paid path
-  works, and may score a prompt against a hosted model on cleared cases. It does not score a
-  model the project trained: the build does that, on staging.
+  works, and may score a prompt against a hosted model on cleared cases. A paid GPU test
+  boots a host through `packages/gpu`, runs a mock model on it and powers it off. Neither
+  scores a model the project trained: the build does that, on staging.
 - **Fakes, of two kinds.** A test double lives in `tests/support/`, counts its calls, and
   serves tests that run in one process. A stand-in provider lives inside `packages/ai` and
   `packages/gpu`, is chosen by a setting, and answers in every deployed preview, where there
@@ -397,7 +410,8 @@ one kind of test, with the stage it runs in.
   - Contracts: `datamodel-code-generator` writes the Pydantic models and
     `json-schema-to-typescript` the TypeScript types from the schema files in
     `packages/contracts/schemas/`. A check regenerates both and fails when the result differs
-    from what is committed. pytest and Vitest then run both sides over the shared example
+    from what is committed. In Python the generated model checks incoming data. In TypeScript
+    the schema file itself does, through Ajv; zod stays for input that is not a contract. pytest and Vitest then run both sides over the shared example
     files in `packages/contracts`.
 - **Code limits.** The `functional-coding` skill says what is limited. The rules run in the
   unit stage, at each tool's own default number until a project sets its own:
@@ -408,8 +422,8 @@ one kind of test, with the stage it runs in.
   - TypeScript, Biome: `noExcessiveCognitiveComplexity`, `useMaxParams` and `noExplicitAny`,
     each raised to an error in the templates' `biome.json`.
   - No rule on the length of a file is used: a file is judged by whether it does one job.
-  - `experiments/` is left out of ruff and of pyright in the templates: the limits and the
-    type check start at promotion.
+  - `experiments/` is left out of ruff, pyright and Biome in the templates: the limits and
+    the type check start at promotion.
 - **Access rules.** Deployment tests in `tests/deployment/`, against the pull request's
   database branch, whose seed holds one invented person per role. Each test signs in as the person who must be
   refused. The `frontend` skill says which refusals to cover. Its `run.sh` on a throwaway

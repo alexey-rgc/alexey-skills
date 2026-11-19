@@ -36,15 +36,20 @@ Not every training run is a build. A run that only answers a question is an expl
 and belongs to an experiment ([experiments.md](experiments.md)): it needs no full pass, makes
 no bundle and can never be published.
 
-- **Build, on staging.** From a commit on `main`: train or fine-tune, then run the full pass
+- **Build, on staging.** From the released commit of `main`: train or fine-tune, then run the full pass
   over the scope the model serves, on a snapshot exported from production. A model is judged
   by the outputs of that pass, so the pass is the verification. A build ends in one bundle
   with an identifier that is never reused: the model, the outputs, the gate sheet, and the
   record of what made them (code version, snapshot, configuration).
 - **Configuration and code first, then the build.** A new scope's configuration, and any code
-  it needs, are merged and released before its build starts. Production then knows the scope
-  and refuses it until a model is published for it. Because the build runs from a commit on
-  `main`, what built a bundle is always released code, and publishing never waits on a merge.
+  it needs, are merged and released before its build starts. Production then takes in the
+  scope's data, so the snapshot holds it, and refuses to run inference for the scope until a
+  model is published for it. Because the build runs from the released commit, what built a
+  bundle is always released code, and publishing never waits on a merge.
+- **Released code runs every model in force.** Code that changes how a model is loaded or
+  called keeps the old way until no model in force needs it, so a new method can be released
+  first and then replace the models one scope at a time. The old way is temporary code, with
+  the condition for removing it ([changing-a-system.md](changing-a-system.md)).
 - **Publish.** The owner approves the bundle on its gate sheet. Production then imports it
   through its own entry check and switches the model in force. Staging never writes into
   production. What was verified is what is published: the full pass is not run a second time.
@@ -82,18 +87,20 @@ people, and no reading of samples.
 
 ### A new scope on a settled model
 
-The common case, and it should stay this short. Two stops for the owner: the pull request and
-the gate sheet.
+The common case, and it should stay this short. Three stops for the owner, each one
+decision: the pull request, the start of the build (which is the approval of what it spends)
+and the gate sheet. Nothing else waits for a person.
 
 1. Add the scope's configuration on a branch and open a pull request. Preview tests it on
    invented data with a stand-in model.
 2. Merge. The release check passes and the commit is released. Production knows the scope
    and refuses it, and everything else runs as before.
-3. Production puts out a snapshot.
-4. Start the build for the scope on staging, from that commit and that snapshot. It ends in a
-   bundle on staging's shelf.
-5. The owner reads the gate sheet and approves. Production imports the bundle and switches
-   the model in force for the scope.
+3. The owner starts the build for the scope, with its cost estimate. That one start has
+   production put out a snapshot, carries the link to staging and runs the build there, from
+   the released commit. It ends in a bundle on staging's shelf.
+4. The owner reads the gate sheet and approves.
+5. That approval carries the bundle's link to production, which imports it and switches the
+   model in force for the scope.
 6. The first refresh picks up what arrived since the snapshot.
 
 Other builds and experiments on staging do not wait for this one and it does not wait for

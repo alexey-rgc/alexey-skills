@@ -12,14 +12,19 @@ One line on what this project does and who uses it.
 5. For each new Python sidecar, copy the pattern of `sidecars/pipeline/` and add its folder to
    `members` in the root `pyproject.toml`. Every member keeps `requires-python = "==3.11.*"`.
 6. Fill in `rgc-engineering.yaml` and trim `.env.example` to the names the code reads.
-7. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `release.yml`, `nightly.yml`
-   and `nightly-paid.yml` until the project has its preview environment, then bring each back
-   from the template with the first test of its stage. They call two scripts the project
-   writes. `scripts/test_environment.py`: `branch` waits for a pull request's database branch
+7. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `release.yml`, `nightly.yml`,
+   `nightly-paid.yml` and `handover.yml` until the project has its preview environment
+   (Supabase branching switched on for the repository, with a lasting branch for `test`), then
+   bring each back from the template with the first test of its stage. Until `release.yml` is
+   back, a merge goes live by the platforms' defaults, so bring it back before anything in
+   production is worth protecting. They call three scripts the project writes. `scripts/test_environment.py`: `branch` waits for a pull request's database branch
    and hands its URL and keys to the job, `rebuild` empties the `test` database, applies the
    migrations and loads `tests/seed/`, and `deploy` moves the `test` branch to a commit and
    waits for its preview deployments. `scripts/release.py`: `stage` deploys a commit without
-   switching to it, `promote` switches it on, and `staging <ref>` deploys a commit to staging.
+   switching to it, `switch` switches it on, `rollback` switches back to the version before,
+   and `staging <ref>` deploys a commit to staging. `scripts/handover.py`: `build` has
+   production put out a snapshot and starts a scope's build on staging, `publish` has
+   production import an approved bundle, and `withdraw` switches a scope back.
 8. Delete this section.
 
 ## Layout

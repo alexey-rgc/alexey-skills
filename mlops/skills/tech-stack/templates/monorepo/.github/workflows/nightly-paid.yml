@@ -29,6 +29,9 @@ jobs:
       TEST_RUN_ID: paid-${{ github.run_id }}
       # Paid credentials: the ones this project's paid tests use, here and in no other file.
       OPENROUTER_API_KEY: ${{ secrets.PAID_OPENROUTER_API_KEY }}
+      # A paid GPU test boots a host through packages/gpu, runs a mock model on it and powers
+      # it off: it proves the path, not a model.
+      GPU_PROVIDER_KEY: ${{ secrets.PAID_GPU_PROVIDER_KEY }}
       GPU_SERVICE_TOKEN: ${{ secrets.PAID_GPU_SERVICE_TOKEN }}
     steps:
       - uses: actions/checkout@v7.0.1
