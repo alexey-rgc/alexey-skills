@@ -79,11 +79,11 @@ when    the model scores both
 then    the answers are the same (or moved the expected way)
 ```
 
-**Quality, reported.** For a paid run on a real model.
+**Quality, reported.** For a paid run on a hosted model, and for a build's pass over the known cases.
 
 ```
 given   the known cases, capped at a stated number
-when    the real model answers them
+when    the model answers them
 then    the score is written into the run's report for the owner
         (the test asserts only that it ran and how many cases it sent)
 ```
@@ -135,8 +135,8 @@ How the approved run switches paid tests on (a flag, a setting) is the project's
 The shape every pipeline file shares. Each stage's file differs only in these four places:
 
 ```yaml
-on: <the stage's trigger>            # push, pull_request, or a nightly schedule
-concurrency: test-environment        # only for stages that use the shared test environment
+on: <the stage's trigger>            # push, pull_request, a merge to main, or a nightly schedule
+concurrency: test-branch             # only for stages that share the lasting test database
 jobs:
   stage:
     env: <only what this stage may read>   # paid credentials appear in the paid file alone
