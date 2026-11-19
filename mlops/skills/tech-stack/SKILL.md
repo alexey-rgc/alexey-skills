@@ -63,6 +63,7 @@ runtime reference).
 | What happens there | Tests. Each pull request gets its own copy | Models are trained and experiments run | The live code and live models run. It never trains |
 | Code it runs | The pull request's branch | `main`. An experiment brings its own code, as a script on a host of its own | `main` |
 | Supabase | One database branch per pull request, made by Supabase branching from the migrations and the seed. It carries none of production's data | Its own project | Its own project |
+| The exchange folder | Not reached | Reads snapshots, writes bundles | Writes snapshots, reads bundles |
 | Vercel | Preview | A custom environment that follows `main` | Production |
 | Trigger.dev | Preview branches | Staging, following `main` | Prod |
 | Spending | None, except the paid test run the owner starts | Builds, up to the cap set with the method; experiments, up to the cap approved with each | Inference |
@@ -80,10 +81,14 @@ runtime reference).
   what cannot be rebuilt cheaply. Production's rules hold there in full: access, backups, the
   one path for spending. No test points at it.
 - **The exchange folder.** Production and staging never read each other's database. They pass
-  files through one bucket that holds nothing else, on the GPU provider's object storage:
-  snapshots from production, bundles from staging. Each of the two holds a key that opens
-  that bucket and nothing more. A snapshot reaches a laptop through a link that expires
-  within the hour, for a local stack. `.env.local` still never points at a hosted project.
+  files through one private bucket in Supabase Storage, kept in a small Supabase project of
+  its own that holds nothing else: snapshots from production, bundles from staging.
+  Production and staging each hold that project's key, and neither holds the other's. The
+  engineering team reaches it like any other Supabase project. No GPU provider's storage is
+  used for it. A GPU host fetches what it needs from the bucket when its job starts, and
+  writes its results back to it. A snapshot reaches a laptop through a signed link that
+  expires within the hour, for a local stack. `.env.local` still never points at a hosted
+  project.
 - **A model goes live by itself when its build's checks are green**, as `architecture-design`
   describes. Production never trains.
 - **Backups.** Production and staging have Supabase's database backups on. Those do not cover
@@ -433,6 +438,7 @@ stage it runs in.
 | A local database for integration, deployment, data, ML or end-to-end tests | The preview environment |
 | A preview database filled from real data; one preview database shared by every pull request | A database branch per pull request, built from the migrations and the seed |
 | A nightly schedule for the nightly test | It runs when someone starts it |
+| A bucket on the GPU provider for snapshots and bundles | The exchange folder, in Supabase Storage |
 | Training twice in every build to measure chance | The spread is measured once, when the method is adopted |
 | Training or fine-tuning in production | A build on staging, published to production |
 | A `staging` or `preview` branch | One lasting branch, `main`; staging and production both run it |

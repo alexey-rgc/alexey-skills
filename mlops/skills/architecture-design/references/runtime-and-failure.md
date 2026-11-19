@@ -100,9 +100,10 @@ Start here, because this is where designs written by agents grow the most unneed
   things that cannot be rebuilt cheaply. Access, backups and the one path for spending hold
   there as in production.
 - **Production and staging never read each other's database.** They pass two kinds of file
-  through one exchange folder that holds nothing else. Production puts in a copy of its data
-  (a snapshot). Staging puts in a finished model with its record (a bundle). Each file has an
-  identifier that is never reused, and a hash.
+  through one exchange folder that holds nothing else and belongs to neither. Production puts
+  in a copy of its data (a snapshot). Staging puts in a finished model with its record (a
+  bundle). Each file has an identifier that is never reused, and a hash. Each side holds the
+  key to the folder, and neither holds the other's key.
 - **A snapshot may be downloaded to a laptop** through a link that expires, to check
   something or to experiment on a local stack. Preview never holds real data, and no laptop
   holds production's key.
