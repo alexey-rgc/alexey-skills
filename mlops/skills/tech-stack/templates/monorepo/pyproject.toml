@@ -10,6 +10,21 @@ dev = ["pyright==1.1.414", "pytest==9.1.1", "ruff==0.17.0"]
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.lint]
+# The code limits, added to ruff's defaults. Each runs at ruff's own default number.
+extend-select = [
+    "C901",     # complexity
+    "PLR0912",  # branches
+    "PLR0913",  # arguments
+    "PLR0917",  # positional arguments
+    "FBT001",   # boolean positional argument
+    "FBT002",   # boolean default in a positional argument
+    "ERA001",   # commented-out code
+    "E722",     # bare handler
+    "BLE001",   # catch-all handler
+    "S110",     # handler that only passes
+]
+
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
 markers = ["paid: costs money. Skipped unless the owner started the paid run, which passes --paid."]

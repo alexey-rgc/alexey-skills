@@ -18,6 +18,21 @@ build-backend = "uv_build"
 line-length = 100
 target-version = "py312"
 
+[tool.ruff.lint]
+# The code limits, added to ruff's defaults. Each runs at ruff's own default number.
+extend-select = [
+    "C901",     # complexity
+    "PLR0912",  # branches
+    "PLR0913",  # arguments
+    "PLR0917",  # positional arguments
+    "FBT001",   # boolean positional argument
+    "FBT002",   # boolean default in a positional argument
+    "ERA001",   # commented-out code
+    "E722",     # bare handler
+    "BLE001",   # catch-all handler
+    "S110",     # handler that only passes
+]
+
 [tool.pytest.ini_options]
 # `uv run pytest` alone runs the unit stage, the one stage that runs on a laptop.
 testpaths = ["tests/unit"]
