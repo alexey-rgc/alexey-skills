@@ -19,7 +19,7 @@ Beside them, as they are needed: `known-cases/` (cases with agreed answers), `se
 data and mock models every preview database is filled with) and `support/` (test doubles
 for paid services, helpers).
 
-Nothing here runs on a laptop: these stages run in the pipeline only. None of them scores the
-real model: its build does that, on staging. A test that costs money
+Nothing here runs on a laptop: these stages run in the pipeline only. None of them scores a
+model the project trained: its build does that, on staging. A test that costs money
 carries the `paid` marker and runs only from the `nightly-paid` workflow, which the owner
 starts by hand. `.github/workflows/` holds one file per stage.

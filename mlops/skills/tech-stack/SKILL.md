@@ -352,7 +352,7 @@ one kind of test, with the stage it runs in.
 | Deployment | Every pull request | Supabase builds the pull request's database branch from its migrations and the seed; pytest checks the schema and that access rules refuse | Playwright: one smoke journey against the pull request's preview |
 | Release check | Every merge to `main` | pytest starts the main Trigger.dev task through its API on the `test` branch, waits for the run and reads what it stored | Playwright: the one journey that must work, against the `test` branch's preview |
 | Data | Nightly, and before a major change is merged | Table data: constraints in the migrations, and pytest querying the `test` database through the Supabase client, as production reads it. Parquet: pytest with DuckDB queries. Each query counts the rows that break one expectation | |
-| ML | Nightly, and before a major change is merged | pytest with PyTorch on a CPU for training checks and model behaviour on the mock models. A prompt or an LLM step: pytest over a file of cases, graded by code. The real model is scored in its build, on staging, not here | |
+| ML | Nightly, and before a major change is merged | pytest with PyTorch on a CPU for training checks and model behaviour on the mock models. A prompt or an LLM step: pytest over a file of cases, graded by code. A model the project trains is scored in its build, on staging, not here | |
 | End to end | Nightly, and before a major change is merged | pytest starts the Trigger.dev tasks through its API, waits for the run and reads what it stored | Playwright: the main journeys against the `test` branch's preview |
 
 - **Runner.** GitHub Actions, one workflow file per stage: `push`, `pull-request`, `release`,
@@ -380,7 +380,8 @@ one kind of test, with the stage it runs in.
   The workflow asks for that estimate when it is started. No other workflow holds a credential
   for a paid service. A paid test calls the real provider from the pipeline's own machine,
   which is where the credential is, and not through a deployed task. It proves the paid path
-  works. It does not score the real model: the build does that, on staging.
+  works, and may score a prompt against a hosted model on cleared cases. It does not score a
+  model the project trained: the build does that, on staging.
 - **Fakes, of two kinds.** A test double lives in `tests/support/`, counts its calls, and
   serves tests that run in one process. A stand-in provider lives inside `packages/ai` and
   `packages/gpu`, is chosen by a setting, and answers in every deployed preview, where there

@@ -3,7 +3,7 @@ name: functional-coding
 description: >-
   How to write and change code inside an existing structure. Use whenever a part of a system
   is implemented or adjusted: writing or changing a function, a
-  class, a data record or a module, adding a field to a record, creating a file, deciding where
+  class, a data record or a module, a training loop or model code, adding a field to a record, creating a file, deciding where
   a piece of code or a type goes, fixing a bug, refactoring, and writing comments or
   docstrings. Also use before handing a change over, to take out what was not asked for. Not
   for deciding the parts of a system or a contract between them (that is architecture-design),
@@ -71,6 +71,12 @@ know: units, side effects, errors raised. Never a restatement of the code, and n
 about the change just made. A docstring only where it adds something. See
 [references/comments-and-noise.md](references/comments-and-noise.md).
 
+Two kinds of code run under adjusted rules. Model and training code has standing exceptions
+to points 2 and 4, listed in [references/ml-code.md](references/ml-code.md): they hold in the
+system as well as in experiments, and need no line of explanation each time. Code under
+`experiments/` takes this whole skill as advice, not as a limit, until it is promoted
+(`architecture-design`, the experiments reference).
+
 Three things from the other skills hold in every function. It fails loudly, with no fallback
 path and no silent default (`architecture-design`, points 6 and 8). Its logic sits apart from
 input and output, so it can be tested small (`testing-principles`, point 2). What varies per
@@ -108,6 +114,7 @@ Read only what the task in front of you needs.
 | [references/data-types.md](references/data-types.md) | Defining or changing a record, a class, an enum or a union, or adding a field to one. |
 | [references/files-and-models.md](references/files-and-models.md) | Creating a file, deciding where code or a type goes, or looking at a file that has grown. |
 | [references/comments-and-noise.md](references/comments-and-noise.md) | Writing a comment or a docstring, and before handing a change over. |
+| [references/ml-code.md](references/ml-code.md) | Writing a training loop, a model, a data loader, an evaluation, or any code built on tensors, arrays or data frames. |
 
 ## Companion skills
 

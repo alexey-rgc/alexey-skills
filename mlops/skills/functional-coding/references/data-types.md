@@ -79,8 +79,8 @@ so say which way a type is expected to grow when defining it.
 
 ## Shared between languages
 
-- **A record used from two languages is generated from one definition, never written twice.**
-  The generated file says so and names the command. A check regenerates it and fails when the
+- **A record used from two languages is generated from one definition, a JSON Schema file,
+  never written twice.** The generated file says so and names the command. A check regenerates it and fails when the
   result differs (`testing-principles`, boundary checks). Rules written as code, such as a
   custom validator, do not cross: only the shape does.
 

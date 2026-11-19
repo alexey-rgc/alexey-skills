@@ -2,7 +2,7 @@
 # estimate of their cost have been announced. Starting it is the approval, for this one run.
 # The only workflow that holds a credential that spends money. A paid test calls the real
 # provider from this machine, not through a deployed task. It proves the paid path works; it
-# does not score the real model, which its build does on staging.
+# does not score a model the project trained, which its build does on staging.
 name: nightly-paid
 
 on:

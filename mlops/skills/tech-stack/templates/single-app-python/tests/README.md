@@ -18,6 +18,6 @@ Beside them, as they are needed: `fixtures/` (small hand-made inputs for unit te
 preview database is filled with) and `support/` (test doubles for paid services, helpers).
 
 Everything after `unit/` runs in the pipeline only, against the preview environment. None of
-it scores the real model: its build does that, on staging. A test that
+it scores a model the project trained: its build does that, on staging. A test that
 costs money carries the `paid` marker and runs only from the `nightly-paid` workflow, which
 the owner starts by hand. `.github/workflows/` holds one file per stage.
