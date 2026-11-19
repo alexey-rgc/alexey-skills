@@ -11,6 +11,17 @@ Each point says which stage its tests run in. The stages are in
 block a change. Model quality is a number beside a baseline, for the owner to judge. A
 pipeline can be correct and the model poor, or the reverse, and the fixes differ.
 
+**They are also answered in two places.** The tests in this file run in the test environment,
+on mock data and mock models, and prove the code. A model the project trains is checked in
+its build, on staging, where the real data is: the build runs the behaviour tests and the
+known cases on the new model and compares two numbers with floors set when the method was
+adopted (`architecture-design`, the ML reference). No test points at staging, and no model
+trained on real data is brought into the test environment. A hosted model behind a prompt is
+the one case a paid test may score, on invented or cleared cases.
+
+"Nightly" below names the nightly test, which has no schedule: it runs when someone starts
+it.
+
 ## Data
 
 - **Check every data set entering a part against written expectations**: columns,
@@ -27,23 +38,28 @@ pipeline can be correct and the model poor, or the reverse, and the fixes differ
   way to recover, and duplicates or double charges appear only there. Pull-request stage,
   against the test database, with a fake counting the paid call.
 - **Keep a small versioned set of known cases with agreed answers**. Run it after any
-  change to a stage, a prompt or a model, and add each real failure to it. It is the nearest
-  thing to a right answer that a pipeline has. Nightly; paid where it calls a paid model.
+  change to what a stage decides (its logic, a prompt, a model), by starting the nightly test
+  on the pull request, and add each real failure to it. It is the nearest
+  thing to a right answer that a pipeline has. Nightly; paid where it calls a paid model. The
+  same set runs on the new model in every build, where a failure keeps it from going live.
 
 ## Trained models
 
 - **Write behaviour tests beside the score**: cases that must be right, input changes
   that must not alter the answer ("6 x 330ml" rewritten as "6x330 ml" does not flip a match),
   and changes that must move the answer in a known direction. An average hides the specific
-  failures users meet. Nightly: free on the mock model, which proves the code around the
-  model; paid on the real model, which is the only run that says anything about its quality.
+  failures users meet. Nightly, free, on the mock model, which proves the code around the
+  model. The same cases run on the new model in its build, on staging, and that run is the
+  one that says anything about its quality.
 - **Before a costly training run, run cheap checks on a tiny sample**: output shapes,
   the starting loss near its expected value, the loss falling, a handful of examples
   memorised. Training bugs raise no errors, and these checks take minutes where a GPU run
-  takes hours. Nightly on a CPU, and by hand before any paid training run.
+  takes hours. Nightly on a CPU, and as the first step of every build and every exploratory
+  run on a GPU.
 - **Test the split**: no item, and no near-copy under the project's definition of
   "same item", sits in both training and test data. Leaked items make a model look better than
-  it is, and nothing else reports it. Nightly, and whenever the split or its rule changes.
+  it is, and nothing else reports it. In the nightly test, which is started whenever the
+  split or its rule changes.
 - **Where results vary between runs, fix the random seed if possible**. Otherwise
   assert within a stated tolerance or over several runs, and write down where the tolerance
   came from. An exact-match test on a random process fails for no reason, or gets loosened
@@ -56,10 +72,20 @@ pipeline can be correct and the model poor, or the reverse, and the fixes differ
 1. **Code assertions on every change**: format, required fields, banned content. Run against
    recorded replies in the unit or pull-request stage.
 2. **An evaluation set when the prompt or the model changes**: inputs with agreed or graded
-   outputs, starting from twenty to fifty cases drawn from real failures. Nightly, and paid
-   when it calls a paid model.
+   outputs, starting from twenty to fifty cases drawn from real failures. A set of invented
+   or cleared cases lives in `tests/ml/` and runs nightly, paid when it calls a paid model. A
+   set that holds real client items stays with the snapshots on staging and runs in the
+   build.
 3. **A human read of samples.**
 
 Only code-graded checks block a change. A judge model (one asked to grade another model's
 output) is itself unverified until it has been compared with human labels, so its verdict
-informs the owner and does not gate.
+informs the owner and does not gate a code change. A build uses judges differently: labels
+made by two judges that agree give each build a score, and the floor that score must reach
+was set by the owner when the method was adopted.
+
+## Experiments
+
+An experiment needs no tests, but its numbers are worth nothing without a baseline run on the
+same data, recorded seeds, and a check that no test item sits in training. Those are lines
+of its charter, in `architecture-design`'s experiments reference, not tests in `tests/`.

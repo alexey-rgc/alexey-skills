@@ -18,7 +18,7 @@ mixed input gives output that looks fine. The points below are where that happen
   shows why.
 - **"Same result" is a tolerance on a reference set.** Training does not repeat to the last
   digit, even on one machine. Before comparing a new host, library or method with the old one,
-  run the old one twice and measure the spread. The comparison has to land inside it. State the
+  run one of them twice and measure the spread. The comparison has to land inside it. State the
   metrics, the reference set and the tolerance before the runs, not after.
 - **Output from a model below the agreed bar says so inside the file**: a field on every row,
   or the file's own metadata. A file name or a note does not travel with the data.
@@ -28,29 +28,92 @@ mixed input gives output that looks fine. The points below are where that happen
 
 ## Build, publish, refresh
 
-A model reaches production through three kinds of run. The line between staging and
-production is making a new model against using the model in force. It is not how long a job
-runs. A project with no model uses staging only for major changes.
+A model reaches production in three steps. Staging makes a new model. Production uses the
+model in force. That is the whole line between them, however long a job runs. A scope, below,
+is what one model serves: one product category, for example.
 
-- **Build, on staging.** Train or fine-tune, then run the full pass over the scope the model
-  serves, on a snapshot exported from production. A model is judged by the outputs of that
-  pass, so the pass is the verification. A build ends in one bundle with an identifier that is
-  never reused: the model, the outputs, and the record of what made them (code version,
-  snapshot, configuration, scores).
-- **Publish.** The owner approves the bundle. Production then imports it through its own entry
-  check and switches the model in force. Staging never writes into production. What was
-  verified is what is published: the full pass is not run a second time.
-- **Publishing is refused unless the code version that built the bundle is on the production
-  branch.** Merge the scope's configuration and any code first, then publish. A rebuild on
-  unchanged code and configuration needs no branch: only the bundle crosses.
+- **Build, on staging.** Train or fine-tune once, with the code on `main`, on a snapshot of
+  production's data. Then run the model over everything it will serve and check the result
+  (below). A build ends in one bundle with an identifier that is never reused: the model, its
+  outputs, the result of its checks, and the record of what made it (code version, snapshot,
+  configuration).
+- **Publish.** A build whose checks are green goes live by itself: production takes the
+  bundle from the exchange folder, checks it on entry and switches the model in force. The
+  owner is told. A build with a red check does not go live: the owner is told, and decides.
+- **The bundle it replaces is kept.** Switching back to it is one action, and it is how a
+  model is withdrawn. Outputs keep the record of which model made them.
 - **Refresh, in production.** Inference with the model in force, over what was added, changed
-  or removed. It never trains. What arrived in production between the snapshot and the
-  publishing is picked up by the first refresh.
+  or removed. It never trains.
 - **Say when a refresh becomes a new build**: a new scope, any change to the model, a prompt
   or a frozen rule such as the split, or the known cases failing on refreshed output. Without
   that line, refreshes turn into retraining in production.
-- **Human judgements are made in production only**, after publishing. Replies bought from a
-  paid model during a build travel in the bundle, because they cannot be rebuilt cheaply.
+- **Not every training run is a build.** A run that only answers a question belongs to an
+  experiment ([experiments.md](experiments.md)) and never goes to production.
+- **Review verdicts are made in production only.** Labels made to train or score a model are
+  made on staging. Replies bought from a paid model during a build travel in the bundle,
+  because they cannot be rebuilt cheaply.
+
+### Checking a model
+
+A method is the recipe: the base model, the training code and the settings. A change that
+alters what the model learns makes a new method. A fix that does not, such as a faster data
+loader, leaves the method as it is. Every scope
+built with the same method varies by chance in the same way, so the costly measuring is done
+once, when the method is adopted, and each build after that is checked cheaply against it.
+
+**Once, when a method is adopted.** This is the end of the experiment that proposed it:
+
+1. Train the new method twice on one scope. The difference between the two runs is the
+   spread: how much a result moves by chance alone.
+2. Score the model against silver labels: labels made by two judge models, kept only where
+   the two agree.
+3. Compare with the method in use, on the same data.
+4. The owner approves the method. With it they set a floor for each number a build reports,
+   no tighter than the spread allows, and the most one build may spend.
+
+These are written into the method's settings, a file under `config/`. They need no labels
+made by people. Where a
+project has such labels, the judges are scored against them once and the result is noted.
+
+**Every build.** Trained once, then:
+
+| Check | Green when |
+| --- | --- |
+| Behaviour tests and known cases, run on the new model | All pass |
+| Score against the silver labels, which the build makes for the scope inside its cap | At or above the method's floor |
+| Agreement with the scope's previous model | At or above the method's floor. Skipped when the scope has no previous model |
+| Spend | Under the method's cap. The build stops when it reaches it |
+
+All green: the model goes live and the owner is told. Anything red: it does not, and the
+owner is told which check and by how much.
+
+### A new scope on a settled method
+
+The common case. One action from a person, the merge, then nothing unless a check is red.
+
+1. Open a pull request that adds the scope's settings, a file under `config/` that names the
+   method. Its checks run on fake data. Merge it.
+2. A task in production sees a scope whose settings have no matching model in force. It takes
+   in the scope's data and puts a snapshot in the exchange folder. It runs no inference for
+   the scope yet.
+3. A task in staging sees the new snapshot, builds the scope's model and checks it.
+4. Green: production takes the bundle and switches the model on for the scope.
+5. The next refresh covers what arrived since the snapshot.
+
+No approval is asked for along the way: the owner approved the method and the cap per build
+when the method was adopted.
+
+### A new method
+
+1. An experiment, on its own branch, on staging's data ([experiments.md](experiments.md)).
+2. It ends with the four steps under "Once, when a method is adopted".
+3. The code is merged like any change. It must still run the models in force, which were
+   made by the old method: the old way of loading or calling a model stays until no model in
+   force needs it, listed as temporary code ([changing-a-system.md](changing-a-system.md)).
+4. A scope moves to the new method when a pull request changes the method named in its
+   settings. That is the same trigger as a new scope: its settings no longer match its model
+   in force, so it is rebuilt, and the new model goes live when its checks are green. Scopes
+   move one at a time.
 
 ## Bought answers and human judgements
 

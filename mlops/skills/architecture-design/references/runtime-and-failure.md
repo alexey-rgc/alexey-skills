@@ -62,6 +62,9 @@ Start here, because this is where designs written by agents grow the most unneed
 
 - **Everything that differs between deployments lives outside the code**, credentials
   included. The repository could be made public without leaking anything.
+- **Production's keys are held by production's own programs and nowhere else**: on no
+  laptop and in no other environment. A person works in production signed in, with their
+  role. Staging's keys may also be held by the people who run experiments there.
 - **A secret is referred to by its name and where it lives**. Its value is
   never written, printed, committed or asked for. An example file lists variable names only.
 - **Starting costly work requires a credential, checked at the trigger**.
@@ -69,23 +72,56 @@ Start here, because this is where designs written by agents grow the most unneed
 
 ## Environments
 
-- **Three environments, told apart by what they do.** Preview proves the code, on mock data,
-  and spends nothing. Staging makes and proves: training, fine-tuning, and a major change
-  tried whole, on real data. Production runs what is proven.
+| | Preview | Staging | Production |
+| --- | --- | --- | --- |
+| Data | Fake | A copy of real data | Live |
+| What happens there | Tests. Each pull request gets its own copy | Models are trained and experiments run | The live code and the live models run. It never trains |
+| Code it runs | The pull request's branch | `main`. An experiment brings its own code, as a script on a host of its own | `main` |
+
+- **`main` is the live code, and the only lasting branch.** Staging and production both run
+  it. Every other branch is work in progress: it runs in preview, or on staging as an
+  experiment.
+- **Code goes live by merging, and a merge needs its checks.** Who may merge is the project's
+  rule; where it has none, the owner merges. A pull request's checks
+  include one run through the whole system, on fake data. A branch must be up to date with
+  `main` before it merges, so what was checked is what goes live. Undoing is switching back
+  to the version before. A schema change goes out with the merge, so it must work with the
+  code that was running before it ([data-and-contracts.md](data-and-contracts.md)).
+- **A model goes live by a build that passed its checks** ([ml-systems.md](ml-systems.md)),
+  never through a branch.
+- **Staging runs two kinds of work: builds and experiments.** A build trains a model for
+  production, with the code on `main`. An experiment answers a question, with the code on its
+  own branch, and nothing it makes goes to production ([experiments.md](experiments.md)).
+  They run side by side: each has its own hardware, reads the data copy without changing it,
+  and writes under its own run identifier.
+- **A big change that needs real data before it is merged is run as an experiment**, as a
+  script against a snapshot. There is no other way to put unmerged code in front of real data.
 - **Staging is not a lesser environment.** It holds real data, spends real money and makes
-  things that cannot be rebuilt cheaply. Every rule for production holds there. What differs
-  is what it does, not how carefully.
-- **Code moves by merge. A model moves by being published** ([ml-systems.md](ml-systems.md)).
-  A major change reaches production through staging.
-- **Each environment keeps its own data store, and data crosses between them as files.**
-  Production exports a snapshot with an identifier. Staging reads the file, never production's
-  live tables. An environment's data is written only by that environment.
-- **Staging does one thing at a time.** Nothing is deployed to it while a long run is live.
-- **Nothing outside staging and production sees real data or spends money.** A check that
-  needs either is not a preview check.
+  things that cannot be rebuilt cheaply. Access, backups and the one path for spending hold
+  there as in production.
+- **Production and staging never read each other's database.** They pass two kinds of file
+  through one exchange folder that holds nothing else and belongs to neither. Production puts
+  in a copy of its data (a snapshot). Staging puts in a finished model with its record (a
+  bundle). Each file has an identifier that is never reused, and a hash. Each side holds the
+  key to the folder, and neither holds the other's key.
+- **A snapshot may be downloaded to a laptop** through a link that expires, to check
+  something or to experiment on a local stack. Preview never holds real data, and no laptop
+  holds production's key.
+- **Nothing in preview sees real data, and nothing there spends money** except a paid test
+  run the owner starts.
 
 ## Knowing it works
 
 - **Alert on what the consumer would notice**: a job is late, an output is missing, an
   output fails its check on a small set of known cases. Internal causes are for diagnosis, not
   for alerts.
+- **After every run in production, record the numbers that would show it going wrong**, as
+  rows a person and a program can both read: whether the output arrived and on time, the share
+  of known cases still right, how far the inputs have moved from those the model was built
+  on (against the reference kept in its bundle), how the scores or labels are spread, how many
+  records were refused or set aside, what the run spent, and for a served model how long it
+  takes to answer and how often it fails. One task writes them and one function sends the
+  alerts, to one place.
+- **Each of these numbers has a line it must not cross, written down before it is needed.**
+  Crossing it alerts the owner. Crossing the line for the known cases also turns a refresh
+  into a new build ([ml-systems.md](ml-systems.md)).

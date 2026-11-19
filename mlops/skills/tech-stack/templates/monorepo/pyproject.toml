@@ -1,6 +1,7 @@
 # The root of the one uv workspace. It is not a package itself.
 [tool.uv.workspace]
-# List every Python sidecar and every Python package here as it is added.
+# List every Python sidecar and every Python package here as it is added. An experiment is
+# not a member: it keeps its own pyproject.toml and lockfile.
 members = ["sidecars/pipeline"]
 
 [dependency-groups]
@@ -8,7 +9,13 @@ dev = ["pyright==1.1.414", "pytest==9.1.1", "ruff==0.17.0"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py312"
+# One Python version in every program: 3.11, the one the Trigger.dev task image runs.
+target-version = "py311"
+# Experiments run under lighter rules: no lint limits and no type check until promotion.
+extend-exclude = ["experiments"]
+
+[tool.pyright]
+exclude = ["**/node_modules", "**/__pycache__", "**/.*", "experiments"]
 
 [tool.ruff.lint]
 # The code limits, added to ruff's defaults. Each runs at ruff's own default number.

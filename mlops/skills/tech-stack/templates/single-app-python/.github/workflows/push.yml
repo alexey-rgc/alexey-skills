@@ -1,4 +1,4 @@
-# Every push: the unit stage. No secrets. Nothing here reaches the test project.
+# Every push: the unit stage. No secrets. Nothing here reaches the preview environment.
 name: push
 
 on:

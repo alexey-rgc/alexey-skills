@@ -9,10 +9,12 @@ One line on what this app does and who uses it.
 2. Run `uv sync` and commit the `uv.lock` it writes.
 3. Fill in `rgc-engineering.yaml` and list in `.env.example` the names the code reads.
 4. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `nightly.yml` and
-   `nightly-paid.yml` until the project has a test project, then bring each back from the
-   template with the first test of its stage. They call `scripts/test_environment.py`, which
-   the project writes: `migrate` applies a branch's migrations to the test project, and
-   `rebuild` empties it, applies the migrations and loads `tests/seed/`.
+   `nightly-paid.yml` until the project has its preview environment (Supabase branching
+   switched on for the repository), then bring each back from the template with the first
+   test of its stage. They call `scripts/test_environment.py branch`, which the project
+   writes: it waits for a pull request's database branch and hands its URL and keys to the
+   job. Then set GitHub to require the pull-request checks and an up-to-date branch before a
+   merge.
 5. Delete this section.
 
 ## Commands

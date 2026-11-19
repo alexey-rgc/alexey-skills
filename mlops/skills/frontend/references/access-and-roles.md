@@ -26,10 +26,10 @@ Their meaning is the same in every project. A project uses only the ones it need
   in `config.toml` and on every hosted project. Every signed-in person becomes the database
   role `authenticated`, so with sign-up open a stranger gets everything granted to that role
   without a role check.
-- Each environment has its own project, so its own people and roles. The access migration,
-  the policies and the two Auth settings are the same in all three. Preview holds only
-  invented people, one per role, from the seed. Real people are invited to staging and to
-  production separately.
+- Each environment has its own database, so its own people and roles. The access migration,
+  the policies and the two Auth settings are the same in all three. Preview's databases, one
+  per pull request, hold only invented people, one per role, from the seed. Real people are
+  invited to staging and to production separately.
 
 ## The access table comes before the screens
 
@@ -132,7 +132,7 @@ themselves a role, a token claiming a role it was never given gets nothing.
 
 A project's denial tests are deployment tests, as the `testing-principles` skill lays them
 out. They live in `tests/deployment/`, run on every pull request, and run in the pipeline
-only, against the hosted test environment with the pull request's migrations applied. A pass
+only, against the pull request's own hosted test database, built from its migrations. A pass
 against a local database does not count. The seed gives the test environment one invented
 person per role, and one with no role. Each test signs in as the person who must be refused,
 tries the read or the write and expects nothing back, then shows that a person who is allowed

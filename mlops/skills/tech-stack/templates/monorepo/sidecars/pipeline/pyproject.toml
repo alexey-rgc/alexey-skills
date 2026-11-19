@@ -1,9 +1,8 @@
 [project]
 name = "pipeline"
 version = "0.0.0"
-# Deployed, a Trigger.dev task step runs on the task image's Python, which is 3.11.
-# Every other Python member of the workspace requires ">3.12.6".
-requires-python = ">=3.11"
+# One version in every member of the workspace. It is the one the Trigger.dev task image runs.
+requires-python = "==3.11.*"
 dependencies = []
 
 [project.scripts]
@@ -13,7 +12,3 @@ pipeline = "pipeline.__main__:main"
 requires = ["uv_build==0.12.7"]
 build-backend = "uv_build"
 
-[tool.ruff]
-extend = "../../pyproject.toml"
-# Flags syntax that 3.11 cannot run.
-target-version = "py311"

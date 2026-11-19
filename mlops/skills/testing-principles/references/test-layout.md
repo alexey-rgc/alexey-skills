@@ -24,15 +24,16 @@ content.
 │   ├── pull-request.yml
 │   ├── nightly.yml
 │   └── nightly-paid.yml
-├── scripts/               among them, one script that rebuilds the test environment
-│                          from the migrations and the seed
+├── scripts/               among them, the script that finds a pull request's test
+│                          database and preview
 ├── src/
 └── tests/
     ├── conftest.py        the test environment's settings, the run id, the paid switch
     ├── unit/              small tests: one process, no network, no disk
     │   └── contracts/     shared valid and invalid examples, and each side's validator test
     ├── integration/       one part through its real entry point, against the test database
-    ├── deployment/        migrations applied, the preview starts, access refusals
+    ├── deployment/        migrations applied, the preview starts, access refusals, one run
+    │                      through the whole system
     ├── data/              the mock data against its expectations; the known-case run
     ├── ml/                model behaviour, split and leakage, training checks, evaluation sets
     ├── e2e/               one thin run per main path through the deployed system
@@ -50,7 +51,7 @@ at the root, because it tests the parts together.
 ```
 <project>/
 ├── .github/workflows/         as above
-├── scripts/                   among them, the script that rebuilds the test environment
+├── scripts/                   among them, the script that finds a pull request's test database
 ├── apps/web/tests/unit/
 ├── sidecars/pipeline/tests/unit/
 ├── packages/contracts/tests/unit/
@@ -71,11 +72,11 @@ at the root, because it tests the parts together.
 | Folder | A test belongs here when | Stage |
 | --- | --- | --- |
 | `unit/` | It runs in one process and touches nothing outside it. This includes stage logic and data rules on a hand-made fixture. | Every push |
-| `deployment/` | It answers "did the migrations apply, and does the deployed change start and refuse what it should?" | Pull request |
+| `deployment/` | It answers "did the migrations apply, does the deployed change start and refuse what it should, and does one run through the whole system work?" | Pull request |
 | `integration/` | It runs one part against the test database or storage. | Pull request |
-| `data/` | It runs the pipeline over the mock data set, or the known-case set through the pipeline. | Nightly |
-| `ml/` | It needs a model (a mock one, or the real one in a paid test), the split, or a training or evaluation run. | Nightly |
-| `e2e/` | It runs the whole system, or a browser against the app, as deployed from `main` to the preview environment. | Nightly |
+| `data/` | It runs the pipeline over the mock data set, or the known-case set through the pipeline. | The nightly test, on demand |
+| `ml/` | It needs a model (a mock one, or a hosted one in a paid test), the split, or a training or evaluation run. | The nightly test, on demand |
+| `e2e/` | It runs the whole system, or a browser against the app, as deployed to the preview environment, beyond the one run the deployment tests hold. | The nightly test, on demand |
 
 A test of data-handling code on ten invented rows is a unit test. The folder follows what the
 test touches, not what it is about.
@@ -85,11 +86,15 @@ test touches, not what it is about.
 - **`fixtures/`**: small inputs made by hand for a unit test, including the awkward ones
   (empty, duplicated, missing values, an unknown category).
 - **`known-cases/`**: cases with answers a person agreed, kept under version control. Each
-  real failure found later is added here. A change to an agreed answer is the owner's.
+  real failure found later is added here, rewritten as an invented case or cleared for the
+  repository. A change to an agreed answer is the owner's. Cases that hold real client items
+  do not live in the repository: they stay with the snapshots on staging and run in the
+  build.
 - **`seed/`**: what the test environment is filled with. Mock data as small files, and the
   mock models or the script that makes them. Invented, never copied from real client data.
-- **`support/`**: the fakes that stand in for paid services, and helpers shared by tests. No
-  test logic.
+- **`support/`**: the fakes that stand in for paid services in tests that run in one process,
+  and helpers shared by tests. No test logic. The fake that answers in a deployed preview is
+  not here: it ships with the code, inside the package that owns the path.
 
 ## Paid tests
 

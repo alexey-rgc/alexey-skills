@@ -44,8 +44,8 @@ Lint rules, in the unit stage. They run in one process and fail the push.
   Ban the library everywhere else with a lint rule, and declare it as a dependency of that one
   package only. Unit stage.
 - **One path for every costly or dangerous side effect**: a paid model call, powering on paid
-  hardware, sending a message, writing to production data, delivering to a client. Each goes
-  through one function, and four checks hold it there:
+  hardware, sending a message, delivering to a client. Each goes through one function, and
+  four checks hold it there:
   1. The ban above, so a second call site fails the push.
   2. Small tests of the function itself, with a fake behind it: it refuses when its switch is
      off, it stops at its cap, it writes its log, and its dry run changes nothing. Unit stage.
@@ -53,6 +53,13 @@ Lint rules, in the unit stage. They run in one process and fail the push.
      Pull-request stage.
   4. The credential. Only the program that owns the path holds it, and no automatic stage of
      the pipeline holds a paid one, so a path the ban missed fails instead of spending.
+- **Writing to production data has no single function**, because every program that runs in
+  production does it. It is held by keys instead: production's key is held only by the
+  programs that run in production, on no laptop and in no other environment. The check is an
+  inventory of where that key is set: the production settings of the hosting platforms, and
+  nowhere else. Which program writes which table is the rule at the end of this file.
+- **The fake that ships with the code refuses to start outside preview.** A small test sets
+  the environment to staging and to production and expects the refusal. Unit stage.
 - **Server and browser.** The module that holds the secret key is marked server-only, so the
   build of the change fails if it reaches a browser bundle. The key never sits in a variable
   the browser can read.
@@ -61,12 +68,12 @@ Lint rules, in the unit stage. They run in one process and fail the push.
 
 - **Both sides are tested against one shared set of valid and invalid examples**, as
   [writing-tests.md](writing-tests.md) describes. Unit stage.
-- **The types each language uses are generated from the one definition.** The check
+- **The types each language uses are generated from the one JSON Schema file.** The check
   regenerates them and fails when the result differs from what is committed. Unit stage.
 - **The entry check is tested with the invalid examples**: each is refused, with its reason
   recorded. Unit stage.
-- **A fake is checked against the real service on a schedule.** Where the service is paid,
-  that is a paid test.
+- **A fake is checked against the real service from time to time.** Where the service is
+  paid, that is a paid test.
 - A boundary check says who may talk to whom. A contract test says that what crosses still
   fits. A boundary needs both.
 
@@ -76,7 +83,8 @@ Two tiers. **Operators** are the owner and the project's own programs: they have
 access across everything. **Everyone else** gets what the policies for their kind of user
 allow. Access is never granted to one person.
 
-Tested in the pull-request stage, in `tests/deployment/`, against the test environment:
+Tested in the pull-request stage, in `tests/deployment/`, against the pull request's own test
+database:
 
 - **For every kind of user, a denial test per table and per action.** The test signs in as
   that user, tries the read or the write and gets nothing, and a user who is allowed still
@@ -103,6 +111,8 @@ broken, a database role per program is the fix, and that is a decision for the o
 | Import direction, cycles, declared dependencies | Lint rules | Unit |
 | One door to infrastructure | A lint rule banning the library outside its package | Unit |
 | One path for a costly side effect | The same ban; small tests of the one function; the rerun count; no paid credential in automatic stages | Unit, pull request |
+| Production's key | An inventory of where it is set | Pull request |
+| The fake that ships with the code | A test that it refuses to start in staging and production | Unit |
 | Server and browser | The build fails | Pull request |
 | Contracts between parts | Shared examples on both sides; generated types up to date | Unit |
 | Access rules | Denial tests as each kind of user; the inventory | Pull request |

@@ -1,48 +1,45 @@
-# Every night, against main: the free end-to-end tests, on the test project.
+# The nightly test: the free end-to-end tests. It keeps its name and has no schedule:
+# someone starts it by hand on a pull request, and it runs against that pull request's
+# preview. Start it before merging a big change. An ordinary change does not wait for it.
 # Paid tests are skipped here, and the report lists them as skipped.
-# Needs the test project: leave this file out until the project has one.
+# Needs the preview environment: leave this file out until the project has one.
 name: nightly
 
 on:
-  schedule:
-    - cron: "0 2 * * *"
   workflow_dispatch:
+    inputs:
+      pull_request:
+        description: The number of the pull request to test
+        required: true
 
-# contents: write, because the run moves the `test` branch to main.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   free:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    concurrency:
-      group: test-environment
-      cancel-in-progress: false
     env:
-      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
-      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
-      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
-      TEST_APP_URL: ${{ vars.TEST_APP_URL }}
+      # Lets the script below read the pull request's database branch. Nothing else.
+      TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
+      TEST_PULL_REQUEST: ${{ inputs.pull_request }}
       TEST_RUN_ID: nightly-${{ github.run_id }}
       # No credential for a paid service here, on purpose.
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: main
+          ref: refs/pull/${{ inputs.pull_request }}/head
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The project writes this script. It empties the test project, applies main's
-      # migrations and loads tests/seed/.
-      - name: Rebuild the test project from main
-        run: pnpm test-environment:rebuild
-      # The project writes this too. It moves the `test` branch to main and waits until
-      # its preview deployments are ready.
-      - name: Deploy main to the preview environment
-        run: pnpm test-environment:deploy
+      # The project writes this script. branch waits until Supabase has built the pull
+      # request's database branch from its migrations and the seed, then writes the branch's
+      # URL and keys into this job's environment as TEST_SUPABASE_*, and the address of the
+      # pull request's preview deployment as TEST_APP_URL.
+      - name: Find the pull request's database branch and preview
+        run: pnpm test-environment:branch
       - name: End-to-end tests (free)
         run: pnpm test:nightly

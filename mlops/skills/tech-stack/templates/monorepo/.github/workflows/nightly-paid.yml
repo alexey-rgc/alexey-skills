@@ -1,11 +1,16 @@
-# The paid tests. No schedule: the owner starts this run by hand, after its tests and an
-# estimate of their cost have been announced. Starting it is the approval, for this one run.
-# The only workflow that holds a credential that spends money.
+# The paid tests. No schedule: the owner starts this run by hand on a pull request, after its
+# tests and an estimate of their cost have been announced. Starting it is the approval, for
+# this one run. The only workflow that holds a credential that spends money. A paid test calls
+# the real provider from this machine, not through a deployed task. It proves the paid path
+# works; it does not check a model the project trained, which its build does on staging.
 name: nightly-paid
 
 on:
   workflow_dispatch:
     inputs:
+      pull_request:
+        description: The number of the pull request to test
+        required: true
       cost_estimate:
         description: The cost estimate that was announced for this run
         required: true
@@ -17,22 +22,21 @@ jobs:
   paid:
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    concurrency:
-      group: test-environment
-      cancel-in-progress: false
     env:
-      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
-      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
-      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
-      TEST_TRIGGER_SECRET_KEY: ${{ secrets.TEST_TRIGGER_SECRET_KEY }}
+      # Lets the script below read the pull request's database branch. Nothing else.
+      TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
+      TEST_PULL_REQUEST: ${{ inputs.pull_request }}
       TEST_RUN_ID: paid-${{ github.run_id }}
       # Paid credentials: the ones this project's paid tests use, here and in no other file.
       OPENROUTER_API_KEY: ${{ secrets.PAID_OPENROUTER_API_KEY }}
+      # A paid GPU test boots a host through packages/gpu, runs a mock model on it and powers
+      # it off: it proves the path, not a model.
+      GPU_PROVIDER_KEY: ${{ secrets.PAID_GPU_PROVIDER_KEY }}
       GPU_SERVICE_TOKEN: ${{ secrets.PAID_GPU_SERVICE_TOKEN }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: main
+          ref: refs/pull/${{ inputs.pull_request }}/head
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
         with:
@@ -41,11 +45,17 @@ jobs:
       - uses: astral-sh/setup-uv@v10.3.3
       - run: pnpm install --frozen-lockfile
       - run: uv sync --all-packages --locked
+      # The project writes this script. branch waits until Supabase has built the pull
+      # request's database branch from its migrations and the seed, then writes the branch's
+      # URL and keys into this job's environment as TEST_SUPABASE_*, and the address of the
+      # pull request's preview deployment as TEST_APP_URL.
+      - name: Find the pull request's database branch and preview
+        run: uv run --all-packages python scripts/test_environment.py branch
       - name: Record the announced estimate and list the paid tests
         env:
           COST_ESTIMATE: ${{ inputs.cost_estimate }}
         run: |
           echo "Announced cost estimate: $COST_ESTIMATE" >> "$GITHUB_STEP_SUMMARY"
           pnpm test:paid --collect-only -q
-      - name: Paid data, ML and end-to-end tests
+      - name: Paid tests
         run: pnpm test:paid

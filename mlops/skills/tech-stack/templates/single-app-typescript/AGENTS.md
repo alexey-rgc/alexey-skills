@@ -11,9 +11,13 @@ What this is: [README.md](README.md). The project's record: [rgc-engineering.yam
 - Screens are built from RGC UI (`@rgc-labs/ui`). A plain shadcn component only in an extra
   case, with the owner's approval.
 - Tests are laid out in [tests/README.md](tests/README.md). Everything after `tests/unit/` runs
-  in the pipeline only, against the test project.
-- Three environments: preview (each pull request and the `test` branch; mock data, no
-  spending), staging (`staging`; builds and major changes, on real data) and production
-  (`main`; runs what is proven and never trains).
+  in the pipeline only, against the preview environment.
+- Three environments: preview (each pull request's own copy; fake data, no spending), staging
+  (a copy of real data; models are trained and experiments run there) and production (live;
+  never trains). Staging and production both run `main`, the only lasting branch.
+- A merge to `main` goes live, so it needs the pull-request checks to pass on an up-to-date
+  branch. A model goes live when its build's checks are green.
+- `experiments/` runs under lighter rules. Each experiment has its own `pyproject.toml` and a
+  README holding its charter.
 - Design docs go in `docs/design/` and decision records in `docs/decisions/`, one file per
   decision.

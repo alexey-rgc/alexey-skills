@@ -4,7 +4,7 @@ description: >-
   How to test and how to prove a change works. Use whenever tests are
   written, changed, run or reported: adding a test for new code or a bug fix, deciding what
   deserves a test, laying out a tests folder, setting up or changing the CI pipeline and what
-  runs on a push, on a pull request and nightly, testing a pipeline stage, a data set, a
+  runs on a push, on a pull request and in the nightly test, testing a pipeline stage, a data set, a
   trained model, a prompt or an LLM step, building an evaluation set, checking a training and
   test split, writing a boundary check (who may import what, the one door to a database or a
   paid service, a contract between parts, access rules), and before any test that costs money
@@ -55,11 +55,14 @@ The test is the only thing that could contradict the change. In a refactor, a te
 change to stay green means behaviour changed, and that goes to the owner.
 
 **6. "Is the code correct" and "is the model good" are two questions.** Code checks pass or
-fail and can block a change. Model quality is a number beside a baseline, and whether it is
-good enough is the owner's call. Report them apart.
+fail and can block a change. Model quality is a number beside a baseline, and how good is
+good enough is the owner's call, made once as a floor when the method is adopted. Report them apart. A model the project trains is checked
+where it is made: in its build, on staging (`architecture-design`, the ML reference). The
+tests here prove the code around a model.
 
 **7. Nothing that costs money runs without the owner's approval.** Booting a GPU host, calling
-a paid model, any service billed per use. Whatever is free, or runs on the pipeline's own
+a paid model, any service billed per use. The approval may be given once for a kind of run:
+a build spends under the cap the owner set when its method was adopted. Whatever is free, or runs on the pipeline's own
 machine, runs automatically.
 
 When you sit down to write a test, [references/examples.md](references/examples.md) shows the
@@ -73,17 +76,22 @@ costs, not from its subject.
 | Stage | Runs | Where | Holds | May touch | Starts |
 | --- | --- | --- | --- | --- | --- |
 | **Unit** | Every push | Anywhere: a laptop, the pipeline | Type check, lint, and the small tests | One process. No network, no disk | Automatically |
-| **Integration and deployment** | Every pull request | The pipeline only | One part through its real entry point; the migrations applied; the deployed change starting and answering | The test environment. Fakes for paid services | Automatically |
-| **Data, ML and end to end** | Nightly | The pipeline only, on a hosted machine | The pipeline over the mock data, the known-case set, model behaviour on the mock models, the split, one thin run through the whole system | The test environment. Fakes for paid services | Automatically |
-| **The same, paid** | No schedule | The pipeline only | Anything that boots a GPU host or makes paid calls | Real paid services | By hand, by the owner, after the run's tests and a cost estimate are announced |
+| **Integration and deployment** | Every pull request | The pipeline only | One part through its real entry point; the migrations applied; the deployed change starting and answering; one run through the whole system | The pull request's own test database and preview. Fakes for paid services | Automatically |
+| **Data, ML and end to end** (the nightly test) | On demand | The pipeline only, on a hosted machine | The pipeline over the mock data, the known-case set, model behaviour on the mock models, the split, one thin run per main path | The pull request's own test database and preview. Fakes for paid services | By hand, on a pull request |
+| **The same, paid** | On demand | The pipeline only | Anything that boots a GPU host or makes paid calls, to prove the paid path works | Real paid services | By hand, by the owner, after the run's tests and a cost estimate are announced |
 
 **The test environment** is the preview environment: a hosted database and hosted storage
-that only tests and the previews of pull requests use. It holds mock data and mock models,
-never real client data, and it is not production, staging or anyone's development database. Every stage after unit runs against it, from the pipeline.
-These tests are not run against a local database or local files, and a pass on a laptop does
-not count for them.
+for each pull request, used only by its tests and its preview. It holds mock data and mock
+models, never real client data, and it is not production, staging or anyone's development
+database. Every stage after unit runs against it, from the pipeline. These tests are not run
+against a local database or local files, and a pass on a laptop does not count for them.
 
-- A pull request also runs the unit stage. The nightly run is against `main`.
+- A pull request also runs the unit stage.
+- **A merge is what goes live, so the pull request's checks are the gate.** They must pass,
+  on a branch that is up to date with the main branch, before the merge.
+- **The nightly test keeps its name and has no schedule.** The person or agent doing the
+  work starts it on a pull request, before merging a big change, which is what `architecture-design` sizes as
+  architecture work. An ordinary change does not wait for it.
 - Each stage is one command. No laptop holds the test environment's credentials, so the
   stages after unit are run by pushing and reading the pipeline's result.
 - A paid test that was not approved is reported as skipped, never as passed.
@@ -100,7 +108,8 @@ pipeline's own files sit apart from the tests and only call the stage commands.
 tests/
 ├── unit/              small tests
 ├── integration/       one part against the test database and storage
-├── deployment/        migrations applied, the deployed change starts and answers
+├── deployment/        migrations applied, the deployed change starts and answers, one run
+│                      through the whole system
 ├── data/              the pipeline over the mock data, the known-case run
 ├── ml/                model behaviour, the split, training checks, evaluation sets
 ├── e2e/               one thin run per main path
@@ -124,9 +133,17 @@ The full layout, the monorepo form and what belongs in each folder are in
   stage, only a pipeline run against the test environment counts.
 - **Pointing a test at production or staging**, or putting real client data in the test
   environment.
-- **Reporting a model score as a pass.** A score is a number for the owner (point 6).
+- **Reporting a model score as a pass.** A score passes only against a floor the owner set
+  (point 6). Without one it is a number to report.
 - **Calling a data or ML test anything that mentions data.** Stage logic on a ten-row fixture
-  is a unit test. A data test needs real data; an ML test needs a real model.
+  is a unit test. A data test runs the pipeline over the whole mock data set, and an ML test
+  runs a model.
+- **Taking a test for a verdict on a trained model.** Tests run on mock models, or prove that
+  the paid path works. Whether a model the project trained is good is decided by its build's
+  checks.
+- **Holding an experiment to these rules.** An experiment needs no tests. What it owes
+  instead (a baseline, seeds, a split check) is in `architecture-design`'s experiments
+  reference.
 
 ## Reference files
 

@@ -12,8 +12,9 @@ in the root `pyproject.toml`.
 | **Health check** | `uv run pipeline` with no stage prints its usage and exits with 2 |
 
 - **Entry point**: `src/pipeline/__main__.py`, and only that.
-- **Python version**: deployed, the code here runs on the task image's Python, which is 3.11, so
-  it is written for 3.11 (`requires-python = ">=3.11"`, ruff target `py311`). Locally it runs on
-  the workspace's Python, so ruff is what catches syntax 3.11 cannot run. A sidecar copied from
-  this one that is not a task step goes back to `requires-python = ">3.12.6"` and drops the
-  `[tool.ruff]` block.
+- **Python version**: 3.11, as in every member of the workspace (`requires-python = "==3.11.*"`).
+  It is the version the task image runs, so a laptop, the pipeline and the deployed step all
+  run the same one.
+- **Dependencies when deployed**: `uv export --frozen --no-dev --package pipeline` writes the
+  requirements file that Trigger.dev's Python extension installs, so the task image holds
+  what the lockfile says.
