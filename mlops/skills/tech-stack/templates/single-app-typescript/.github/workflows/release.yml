@@ -1,8 +1,8 @@
 # Every merge to main: the release. The commit is built without being switched on, the release
 # check passes on the `test` branch, and only then is the version switched on. Started by hand,
 # it does one of two things: lends staging to a branch for a trial (or gives it back, with
-# main), or rolls production back to the version before. Needs the preview environment: leave this file out until the project
-# has one.
+# main), or rolls production back to the version before. Needs the preview environment: leave
+# this file out until the project has one.
 name: release
 
 on:
