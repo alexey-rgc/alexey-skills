@@ -1,23 +1,55 @@
-# Every night, against main: the free end-to-end tests, on the test project.
-# Paid tests are skipped here, and the report lists them as skipped.
-# Needs the test project: leave this file out until the project has one.
+# The broad run: the free end-to-end tests, on the `test` branch. It runs each
+# night that main has moved, and it is started by hand on the branch of a major change, which
+# is not merged until this passes. An ordinary change does not wait for it: the release check
+# is what releases. Paid tests are skipped here, and the report lists them as skipped.
+# Needs the preview environment: leave this file out until the project has one.
 name: nightly
 
 on:
   schedule:
     - cron: "0 2 * * *"
   workflow_dispatch:
+    inputs:
+      ref:
+        description: The branch to run against (the branch of a major change, or main)
+        required: true
+        default: main
 
-# contents: write, because the run moves the `test` branch to main.
+# contents: write, because the run moves the `test` branch to the commit under test.
 permissions:
   contents: write
 
 jobs:
+  moved:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref || 'main' }}
+      # A run started by hand always runs. A scheduled one runs only when the newest commit is
+      # less than a day old.
+      - id: check
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "workflow_dispatch" ] || [ -n "$(git log -1 --since='25 hours ago' --format=%h)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "main has not moved since the last night: nothing was run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   free:
+    needs: moved
+    if: needs.moved.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Shares the `test` branch with the release check, so the two take turns.
     concurrency:
-      group: test-environment
+      group: test-branch
       cancel-in-progress: false
     env:
       TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
@@ -29,20 +61,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
-          ref: main
+          ref: ${{ inputs.ref || 'main' }}
       - uses: pnpm/action-setup@v6.1.1
       - uses: actions/setup-node@v7.1.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # The project writes this script. It empties the test project, applies main's
-      # migrations and loads tests/seed/.
-      - name: Rebuild the test project from main
+      # The project writes this script. rebuild empties the `test` database, applies this
+      # commit's migrations and loads tests/seed/.
+      - name: Rebuild the test database from this commit
         run: pnpm test-environment:rebuild
-      # The project writes this too. It moves the `test` branch to main and waits until
-      # its preview deployments are ready.
-      - name: Deploy main to the preview environment
+      # deploy moves the `test` branch to this commit and waits until its previews are ready.
+      - name: Put this commit on the test branch
         run: pnpm test-environment:deploy
       - name: End-to-end tests (free)
         run: pnpm test:nightly

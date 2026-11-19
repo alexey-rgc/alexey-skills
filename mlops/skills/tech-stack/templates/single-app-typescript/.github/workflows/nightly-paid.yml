@@ -1,6 +1,8 @@
 # The paid tests. No schedule: the owner starts this run by hand, after its tests and an
 # estimate of their cost have been announced. Starting it is the approval, for this one run.
-# The only workflow that holds a credential that spends money.
+# The only workflow that holds a credential that spends money. A paid test calls the real
+# provider from this machine, not through a deployed task. It proves the paid path works; it
+# does not score the real model, which its build does on staging.
 name: nightly-paid
 
 on:
@@ -18,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     concurrency:
-      group: test-environment
+      group: test-branch
       cancel-in-progress: false
     env:
       TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}

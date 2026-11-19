@@ -12,9 +12,14 @@ What this is: [README.md](README.md). The project's record: [rgc-engineering.yam
 - Python that runs is a sidecar in the uv workspace. Python that several programs import is a
   package.
 - Schema changes are migration files in `supabase/migrations/`, merged through GitHub.
-- Three environments: preview (each pull request and the `test` branch; mock data, no
-  spending), staging (`staging`; builds and major changes, on real data) and production
-  (`main`; runs what is proven and never trains).
+- Three environments, and a branch is not one of them: preview (each pull request and the
+  `test` branch; mock data, no spending), staging (follows `main`; builds, experiments and
+  trials of major changes, on snapshots of real data) and production (the released commit of
+  `main`; runs what is proven and never trains).
+- A merge to `main` does not go live by itself: the release workflow runs the release check
+  and then switches the version on. A model reaches production by being published.
+- `experiments/` runs under lighter rules. Each experiment has its own `pyproject.toml` and a
+  README holding its charter.
 - Design docs go in `docs/design/` and decision records in `docs/decisions/`, one file per
   decision.
 
@@ -25,4 +30,4 @@ What this is: [README.md](README.md). The project's record: [rgc-engineering.yam
 - `pnpm test` runs every part's unit tests, in both languages. A part's small tests sit in its
   own `tests/unit/`.
 - The root `tests/` is laid out in [tests/README.md](tests/README.md). It runs in the pipeline
-  only, against the test project.
+  only, against the preview environment.

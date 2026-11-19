@@ -1,0 +1,98 @@
+# Every merge to main: the release. The commit is built without being switched on, the release
+# check passes on the `test` branch, and only then is the version switched on. Started by hand
+# with a branch, it lends staging to that branch for a trial; started by hand with main, it
+# gives staging back. Needs the preview environment: leave this file out until the project
+# has one.
+name: release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      staging_ref:
+        description: The branch to lend staging to for a trial, or main to give it back
+        required: true
+        default: main
+
+# contents: write, because the run moves the `test` branch to the commit being released.
+permissions:
+  contents: write
+
+jobs:
+  release:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # The release check and the broad run share the `test` branch, so they take turns. A newer
+    # waiting run replaces an older waiting one, which is right for a release: the newer commit
+    # contains the older.
+    concurrency:
+      group: test-branch
+      cancel-in-progress: false
+    env:
+      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
+      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
+      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      TEST_TRIGGER_SECRET_KEY: ${{ secrets.TEST_TRIGGER_SECRET_KEY }}
+      TRIGGER_PREVIEW_BRANCH: test
+      TEST_APP_URL: ${{ vars.TEST_APP_URL }}
+      TEST_RUN_ID: release-${{ github.run_id }}
+      # What may switch a version on, here and in no other file.
+      RELEASE_VERCEL_TOKEN: ${{ secrets.RELEASE_VERCEL_TOKEN }}
+      RELEASE_TRIGGER_ACCESS_TOKEN: ${{ secrets.RELEASE_TRIGGER_ACCESS_TOKEN }}
+      # No credential for a paid service here, on purpose.
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --locked
+      # The project writes the release script. stage deploys this commit's tasks without
+      # promoting them and finds the production build made for this commit, which has not
+      # been given the domain.
+      - name: Build this commit without switching to it
+        run: uv run --all-packages python scripts/release.py stage
+      # deploy moves the `test` branch to this commit and waits until its previews are ready.
+      - name: Put this commit on the test branch
+        run: uv run --all-packages python scripts/test_environment.py deploy
+      - name: Release check
+        run: pnpm test:release
+      # promote switches production to this commit, on every platform. Rolling back is
+      # promoting the version before it.
+      - name: Switch the version on
+        run: uv run --all-packages python scripts/release.py promote
+      # staging deploys a commit to staging. It leaves staging alone while it is lent to a trial.
+      - name: Bring staging to this commit
+        run: uv run --all-packages python scripts/release.py staging main
+
+  lend-staging:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # One trial at a time.
+    concurrency:
+      group: staging
+      cancel-in-progress: false
+    env:
+      RELEASE_VERCEL_TOKEN: ${{ secrets.RELEASE_VERCEL_TOKEN }}
+      RELEASE_TRIGGER_ACCESS_TOKEN: ${{ secrets.RELEASE_TRIGGER_ACCESS_TOKEN }}
+      STAGING_REF: ${{ inputs.staging_ref }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.staging_ref }}
+      - uses: pnpm/action-setup@v6.1.1
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: pnpm install --frozen-lockfile
+      - run: uv sync --all-packages --locked
+      - name: Deploy the chosen branch to staging
+        run: uv run --all-packages python scripts/release.py staging "$STAGING_REF"

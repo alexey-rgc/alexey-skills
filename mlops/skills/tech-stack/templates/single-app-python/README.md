@@ -8,11 +8,14 @@ One line on what this app does and who uses it.
    the test and this file).
 2. Run `uv sync` and commit the `uv.lock` it writes.
 3. Fill in `rgc-engineering.yaml` and list in `.env.example` the names the code reads.
-4. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `nightly.yml` and
-   `nightly-paid.yml` until the project has a test project, then bring each back from the
-   template with the first test of its stage. They call `scripts/test_environment.py`, which
-   the project writes: `migrate` applies a branch's migrations to the test project, and
-   `rebuild` empties it, applies the migrations and loads `tests/seed/`.
+4. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `release.yml`, `nightly.yml`
+   and `nightly-paid.yml` until the project has its preview environment, then bring each back
+   from the template with the first test of its stage. They call two scripts the project
+   writes. `scripts/test_environment.py`: `branch` waits for a pull request's database branch
+   and hands its URL and keys to the job, `rebuild` empties the `test` database, applies the
+   migrations and loads `tests/seed/`, and `deploy` moves the `test` branch to a commit.
+   `scripts/release.py`: `stage` deploys a commit without switching to it, `promote` switches
+   it on, and `staging <ref>` deploys a commit to staging.
 5. Delete this section.
 
 ## Commands

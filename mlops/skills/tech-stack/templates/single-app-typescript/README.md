@@ -17,11 +17,13 @@ This template holds only the files that go around a Next.js app. The app itself 
    (`tsc --noEmit`) and `test` (`vitest run tests/unit`).
 4. Run `pnpm install` and commit `pnpm-lock.yaml`.
 5. Fill in `rgc-engineering.yaml` and trim `.env.example` to the names the code reads.
-6. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `nightly.yml` and
-   `nightly-paid.yml` until the project has a test project, then bring each back from the
-   template with the first test of its stage. They call scripts the project adds to
-   `package.json` at that point: `test-environment:migrate`, `test-environment:rebuild`,
-   `test-environment:deploy`, `test:deployment`, `test:integration`, `test:nightly` and `test:paid`.
+6. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `release.yml`, `nightly.yml`
+   and `nightly-paid.yml` until the project has its preview environment, then bring each back
+   from the template with the first test of its stage. They call scripts the project adds to
+   `package.json` at that point: `test-environment:branch` (waits for a pull request's
+   database branch and hands its URL and keys to the job), `test-environment:rebuild`,
+   `test-environment:deploy`, `release:stage`, `release:promote`, `release:staging`,
+   `test:deployment`, `test:integration`, `test:release`, `test:nightly` and `test:paid`.
 7. Delete this section.
 
 Tests are laid out in [tests/README.md](tests/README.md).

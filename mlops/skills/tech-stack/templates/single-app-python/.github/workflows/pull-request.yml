@@ -1,5 +1,6 @@
-# Every pull request: the unit stage again, then deployment and integration against the test
-# project. Needs the test project: leave this file out until the project has one.
+# Every pull request: the unit stage again, then deployment and integration against this pull
+# request's own database branch. Needs the preview environment: leave this file out until the
+# project has one.
 name: pull-request
 
 on:
@@ -21,27 +22,26 @@ jobs:
       - run: uv run pyright
       - run: uv run pytest tests/unit
 
-  test-environment:
+  preview:
     needs: unit
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # One run at a time uses the shared test project.
-    concurrency:
-      group: test-environment
-      cancel-in-progress: false
+    # No shared database here: each pull request has its own branch, so runs do not take turns.
     env:
-      TEST_SUPABASE_URL: ${{ vars.TEST_SUPABASE_URL }}
-      TEST_SUPABASE_PUBLISHABLE_KEY: ${{ vars.TEST_SUPABASE_PUBLISHABLE_KEY }}
-      TEST_SUPABASE_SECRET_KEY: ${{ secrets.TEST_SUPABASE_SECRET_KEY }}
+      # Lets the script below read this pull request's database branch. Nothing else.
+      TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
+      TEST_PULL_REQUEST: ${{ github.event.pull_request.number }}
       TEST_RUN_ID: pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
       # No credential for a paid service here, on purpose.
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: astral-sh/setup-uv@v10.3.3
       - run: uv sync --locked
-      # The project writes this script. migrate applies this branch's migrations.
-      - name: Apply this branch's migrations to the test project
-        run: uv run python scripts/test_environment.py migrate
+      # The project writes this script. branch waits until Supabase has built this pull
+      # request's database branch from its migrations and the seed, then writes the branch's
+      # URL and keys into this job's environment as TEST_SUPABASE_*.
+      - name: Wait for this pull request's database branch
+        run: uv run python scripts/test_environment.py branch
       - name: Deployment tests
         run: uv run pytest tests/deployment
       - name: Integration tests
