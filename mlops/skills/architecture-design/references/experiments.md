@@ -3,8 +3,7 @@
 Read this when starting, running or promoting an experiment, a prototype or a spike, and when
 a rule in any of the companion skills seems to stand in an experiment's way.
 
-An experiment answers a question, and most are thrown away. A big change to the system that
-needs real data before it is merged is also run as an experiment. The rules that protect a system
+An experiment answers a question, and most are thrown away. The rules that protect a system
 would only slow one down, so an experiment runs under fewer of them. This file is the one
 definition of that lane. `tech-stack`, `testing-principles` and `functional-coding` point here
 and do not restate it.
@@ -30,7 +29,9 @@ and do not restate it.
 - Code from the system may be copied in and changed, or changed in place on the experiment's
   branch. None of it reaches `main` except through promotion.
 - A training run here is an exploratory run, not a build: a script on a GPU host held for one
-  session, with no service around it, no full pass and no bundle. It can never be published.
+  session, with no service around it, no run over everything the model would serve, and no
+  bundle. It never goes to production. A session is one powered-on period of one host, with
+  an end time set at the start.
   Whoever runs the experiment, a person or an agent, copies its folder to the host and starts
   the script there, with staging's values.
 
@@ -39,8 +40,8 @@ and do not restate it.
 - **Real data only as a snapshot, read and never changed**: on staging, or downloaded to a
   local stack through a link that expires ([runtime-and-failure.md](runtime-and-failure.md)).
   Never production's live tables, and never production's key.
-- **Spending goes through the system's one path**, under a cap for the session that the owner
-  approved. A rented host has an end time set when it is powered on, and the watchdog powers
+- **Spending goes through the system's one path**, under a cap for the experiment that the
+  owner approved once, with its charter. A host is powered on through that path. A rented host has an end time set when it is powered on, and the watchdog powers
   it off then.
 - **Nothing in the system imports from an experiment**, and nothing an experiment produces is
   delivered to a client.
@@ -62,8 +63,17 @@ The folder's README is written before the first run. It is short, and every line
 
 After the runs, two more lines go in and the README is committed: the result beside the
 baseline, and the decision (promote, drop, or run again with what changed). Bulky outputs stay
-out of version control, in storage under the experiment's run identifier. Metrics are logged
+out of version control: in the experiment's `results/` folder, which is ignored, or in storage
+under the experiment's run identifier. Metrics are logged
 the way the system logs them, so the two can be compared.
+
+## A big change tried on real data
+
+A change to the system that needs real data before it is merged is run the same way. Its code
+stays where it belongs in the system, on the change's own branch. The experiment's folder
+holds only the charter and the script that runs that code against a snapshot, on a held host
+or a laptop. If it works, the change is merged by its pull request like any other, and
+nothing is rewritten.
 
 ## Promotion
 

@@ -61,25 +61,25 @@ runtime reference).
 | --- | --- | --- | --- |
 | Data | Fake | A copy of real data | Live |
 | What happens there | Tests. Each pull request gets its own copy | Models are trained and experiments run | The live code and live models run. It never trains |
-| Code it runs | The pull request's branch | `main`, and an experiment's branch for that experiment's runs | `main` |
+| Code it runs | The pull request's branch | `main`. An experiment brings its own code, as a script on a host of its own | `main` |
 | Supabase | One database branch per pull request, made by Supabase branching from the migrations and the seed. It carries none of production's data | Its own project | Its own project |
 | Vercel | Preview | A custom environment that follows `main` | Production |
 | Trigger.dev | Preview branches | Staging, following `main` | Prod |
-| Spending | None, except the paid test run the owner starts | Builds, up to the cap set with the method; experiments, up to a cap per session | Inference |
+| Spending | None, except the paid test run the owner starts | Builds, up to the cap set with the method; experiments, up to the cap approved with each | Inference |
 
 - **`main` is the live code, and the only lasting branch.** A merge to it deploys to staging
   and to production. Supabase's GitHub integration applies the new migrations to production,
   and the same migrations are applied to staging.
 - **A merge needs its checks.** GitHub is set to require the pull-request checks and an
   up-to-date branch before merging. Those checks include one run through the whole system on
-  the pull request's own preview, so nothing separate happens after the merge.
+  the pull request's own preview, so no further check stands between the merge and going live.
 - **Undoing a deploy is one action on each platform**: Vercel's instant rollback, and
   promoting the previous version on Trigger.dev. A migration is not undone: a later
   migration corrects it.
 - **Staging is not a lesser environment.** It holds real data, spends real money and makes
   what cannot be rebuilt cheaply. Production's rules hold there in full: access, backups, the
   one path for spending. No test points at it.
-- **The exchange bucket.** Production and staging never read each other's database. They pass
+- **The exchange folder.** Production and staging never read each other's database. They pass
   files through one bucket that holds nothing else, on the GPU provider's object storage:
   snapshots from production, bundles from staging. Each of the two holds a key that opens
   that bucket and nothing more. A snapshot reaches a laptop through a link that expires
@@ -87,7 +87,7 @@ runtime reference).
 - **A model goes live by itself when its build's checks are green**, as `architecture-design`
   describes. Production never trains.
 - **Backups.** Production and staging have Supabase's database backups on. Those do not cover
-  stored files, so every bucket that holds a source of truth, the exchange bucket among them,
+  stored files, so every bucket that holds a source of truth, the exchange folder among them,
   is copied to a second place on a schedule. A restore of each is tried once before the
   project goes live, and again after the backup is changed.
 - Supabase branching needs the Pro plan and Vercel's custom environments a paid plan.
@@ -211,7 +211,7 @@ without Trigger.dev. It still records its metrics in TensorBoard.
   Depending on availability it is currently Nebius or Scaleway.
 - **Training runs on staging, as one of two things.** A build makes a model for production:
   it runs through the training service, with the code on `main`, and ends in a bundle. An
-  exploratory run belongs to an experiment: a script on a host held for one capped session,
+  exploratory run belongs to an experiment: a script on a host held for one session with an end time,
   with no service around it and nothing published. In production a GPU host runs only
   inference with the model in force.
 - **Calls.** Each GPU service is its own sidecar, reached over HTTPS behind a bearer token. No
@@ -253,9 +253,10 @@ without Trigger.dev. It still records its metrics in TensorBoard.
   services): they have the same access everywhere, the person through the `owner` role and
   the programs through the secret key. Everyone else gets what the row-level security policies
   for their role allow. No key, grant or policy is made for one person or one outside system.
-- Each environment has its own keys, on that environment's platforms only. No laptop holds
-  production's secret key: the owner works in production signed in, through the app or the
-  command line, with the `owner` role.
+- Each environment has its own keys. Production's are on production's platforms only, and no
+  laptop holds its secret key. Staging's may also sit in the ignored `.env.staging` of a
+  person who runs experiments there. In production the owner works signed in, through the app
+  or the command line, with the `owner` role.
 - Every read and write of a row goes through a Supabase client, as an identity that Supabase
   Auth issued or with a Supabase key. No Postgres connection string in application code and no
   direct connection to the rows.
@@ -334,7 +335,7 @@ stage it runs in.
 | --- | --- | --- | --- |
 | Unit | Every push | ruff, pyright, pytest | Biome, `tsc`, Vitest |
 | Integration | Every pull request | pytest with the Supabase client from `packages/db/python`, against the pull request's database branch | Vitest with the clients from `packages/db`, against the pull request's database branch |
-| Deployment | Every pull request | Supabase builds the pull request's database branch from its migrations and the seed; pytest checks the schema and that access rules refuse, then starts the main Trigger.dev task through its API on the pull request's preview branch and reads what it stored | Playwright: one smoke journey against the pull request's preview |
+| Deployment | Every pull request | Supabase builds the pull request's database branch from its migrations and the seed; pytest checks the schema and that access rules refuse, then starts the main Trigger.dev task through its API in the pull request's Trigger.dev preview and reads what it stored | Playwright: one smoke journey against the pull request's preview |
 | Data | Nightly test, on demand | Table data: constraints in the migrations, and pytest querying the pull request's database through the Supabase client, as production reads it. Parquet: pytest with DuckDB queries. Each query counts the rows that break one expectation | |
 | ML | Nightly test, on demand | pytest with PyTorch on a CPU for training checks and model behaviour on the mock models. A prompt or an LLM step: pytest over a file of cases, graded by code. A model the project trains is checked in its build, on staging, not here | |
 | End to end | Nightly test, on demand | pytest starts the Trigger.dev tasks through its API, waits for the run and reads what it stored | Playwright: the main journeys against the pull request's preview |
@@ -350,7 +351,7 @@ stage it runs in.
   variables. There is no `.env.test` and no `.env.preview`, and no laptop points at the
   preview environment.
 - **The nightly test.** Everything in `tests/data`, `tests/ml` and `tests/e2e`. It keeps its
-  name and has no schedule: someone starts it on a pull request, and it runs against that
+  name and has no schedule: the person or agent doing the work starts it on a pull request, and it runs against that
   pull request's preview. Start it before merging a big change, which is what
   `architecture-design` sizes as architecture work. An ordinary change does not wait for it.
 - **Paid tests.** A test that costs money carries pytest's `paid` marker and is skipped by

@@ -38,7 +38,8 @@ it.
   way to recover, and duplicates or double charges appear only there. Pull-request stage,
   against the test database, with a fake counting the paid call.
 - **Keep a small versioned set of known cases with agreed answers**. Run it after any
-  change to a stage, a prompt or a model, and add each real failure to it. It is the nearest
+  change to what a stage decides (its logic, a prompt, a model), by starting the nightly test
+  on the pull request, and add each real failure to it. It is the nearest
   thing to a right answer that a pipeline has. Nightly; paid where it calls a paid model. The
   same set runs on the new model in every build, where a failure keeps it from going live.
 
@@ -53,10 +54,12 @@ it.
 - **Before a costly training run, run cheap checks on a tiny sample**: output shapes,
   the starting loss near its expected value, the loss falling, a handful of examples
   memorised. Training bugs raise no errors, and these checks take minutes where a GPU run
-  takes hours. Nightly on a CPU, and by hand before any paid training run.
+  takes hours. Nightly on a CPU, and as the first step of every build and every exploratory
+  run on a GPU.
 - **Test the split**: no item, and no near-copy under the project's definition of
   "same item", sits in both training and test data. Leaked items make a model look better than
-  it is, and nothing else reports it. Nightly, and whenever the split or its rule changes.
+  it is, and nothing else reports it. In the nightly test, which is started whenever the
+  split or its rule changes.
 - **Where results vary between runs, fix the random seed if possible**. Otherwise
   assert within a stated tolerance or over several runs, and write down where the tolerance
   came from. An exact-match test on a random process fails for no reason, or gets loosened

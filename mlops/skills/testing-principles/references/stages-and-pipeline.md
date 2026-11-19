@@ -6,7 +6,7 @@ when a test would cost money.
 ## The idea
 
 Cheap checks run often and dear ones rarely. A check that fails in ten seconds on a push saves
-the ten minutes of a pull-request run, and a pull-request run saves a night. So every test has
+the ten minutes of a pull-request run, and a pull-request run saves the long nightly test. So every test has
 one stage, and the stage is decided by two questions: what does the test touch, and what does
 it cost?
 
@@ -68,7 +68,8 @@ Runs the unit stage first, then these two, in the pipeline, against the test env
 
 ### Data, ML and end to end: the nightly test, on demand
 
-It keeps its name and has no schedule. Someone starts it on a pull request, and it runs in
+It keeps its name and has no schedule. The person or agent doing the work starts it on a pull
+request, and it runs in
 the pipeline, on a hosted machine, against that pull request's database and preview. Start
 it before merging a big change. An ordinary change does not wait for it.
 

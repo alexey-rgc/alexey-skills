@@ -64,7 +64,7 @@ Start here, because this is where designs written by agents grow the most unneed
   included. The repository could be made public without leaking anything.
 - **Production's keys are held by production's own programs and nowhere else**: on no
   laptop and in no other environment. A person works in production signed in, with their
-  role. Staging's keys may also be held by the people who run builds and experiments there.
+  role. Staging's keys may also be held by the people who run experiments there.
 - **A secret is referred to by its name and where it lives**. Its value is
   never written, printed, committed or asked for. An example file lists variable names only.
 - **Starting costly work requires a credential, checked at the trigger**.
@@ -76,12 +76,13 @@ Start here, because this is where designs written by agents grow the most unneed
 | --- | --- | --- | --- |
 | Data | Fake | A copy of real data | Live |
 | What happens there | Tests. Each pull request gets its own copy | Models are trained and experiments run | The live code and the live models run. It never trains |
-| Code it runs | The pull request's branch | `main`, and an experiment's branch for that experiment's runs | `main` |
+| Code it runs | The pull request's branch | `main`. An experiment brings its own code, as a script on a host of its own | `main` |
 
 - **`main` is the live code, and the only lasting branch.** Staging and production both run
   it. Every other branch is work in progress: it runs in preview, or on staging as an
   experiment.
-- **Code goes live by merging, and a merge needs its checks.** A pull request's checks
+- **Code goes live by merging, and a merge needs its checks.** Who may merge is the project's
+  rule; where it has none, the owner merges. A pull request's checks
   include one run through the whole system, on fake data. A branch must be up to date with
   `main` before it merges, so what was checked is what goes live. Undoing is switching back
   to the version before. A schema change goes out with the merge, so it must work with the
@@ -93,8 +94,8 @@ Start here, because this is where designs written by agents grow the most unneed
   own branch, and nothing it makes goes to production ([experiments.md](experiments.md)).
   They run side by side: each has its own hardware, reads the data copy without changing it,
   and writes under its own run identifier.
-- **A big change that needs real data before it is merged is run as an experiment.** There is
-  no other way to put unmerged code in front of real data.
+- **A big change that needs real data before it is merged is run as an experiment**, as a
+  script against a snapshot. There is no other way to put unmerged code in front of real data.
 - **Staging is not a lesser environment.** It holds real data, spends real money and makes
   things that cannot be rebuilt cheaply. Access, backups and the one path for spending hold
   there as in production.
