@@ -315,6 +315,15 @@ runs in.
     an import a package has not declared.
   - Server and browser: `import 'server-only'`, which fails the Next.js build.
   - Contracts: pytest and Vitest over the shared example files in `packages/contracts`.
+- **Code limits.** The `functional-coding` skill says what is limited. The rules run in the
+  unit stage, at each tool's own default number until a project sets its own:
+  - Python, ruff: `C901` (complexity), `PLR0913` and `PLR0917` (arguments), `PLR0912`
+    (branches), `FBT001` and `FBT002` (positional booleans), `ERA001` (commented-out code),
+    `E722`, `BLE001` and `S110` (bare, broad and empty handlers). Name the rules with
+    `select`: ruff's default set is large and changes between versions.
+  - TypeScript, Biome: `noExcessiveCognitiveComplexity`, `useMaxParams` and `noExplicitAny`,
+    each raised to an error.
+  - No rule on the length of a file is used: a file is judged by whether it does one job.
 - **Access rules.** Deployment tests in `tests/deployment/`, against the test project, whose
   seed holds one invented person per role. Each test signs in as the person who must be
   refused. The `frontend` skill says which refusals to cover. Its `run.sh` on a throwaway
@@ -359,3 +368,5 @@ runs in.
   React and Next.js practice.
 - `testing-principles`: what to test, the stages and the tests folder. This skill names the
   tools.
+- `functional-coding`: how a function, a record and a file are written. This skill names the
+  lint rules that hold its limits.
