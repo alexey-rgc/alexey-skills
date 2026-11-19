@@ -7,8 +7,10 @@ description: >-
   external dependency or a contract between parts, planning a migration or rewrite, writing a
   design doc or a decision record, laying out a new repository, or turning a prototype into a
   real system. Also use when asked "how should we structure this" or to review a proposed
-  design. Not for implementing or fixing a part inside an existing structure (that is
-  functional-coding), and not for one-off scripts or experiments.
+  design, when deciding what runs in preview, staging or production, how code is released or
+  a model published, and when starting, running or promoting an experiment or a prototype
+  (the lighter rules for exploratory work are defined here). Not for implementing or fixing
+  a part inside an existing structure (that is functional-coding).
 ---
 
 # Architecture and design
@@ -33,7 +35,7 @@ line.
 
 | Case | Signs | What to do |
 | --- | --- | --- |
-| **Prototype or one-off** | A script, experiment or spike that answers a question. Run by hand, safe to delete. | Keep it flat and disposable, in the experiments area. No layers, packages, queues or design doc. Three things still hold: it does not write to shared or production data, it is labelled as a prototype, and anything it spends goes through the system's one path for that (point 7). |
+| **Prototype or one-off** | A script, experiment or spike that answers a question. Run by hand, safe to delete. | Keep it flat and disposable, in the experiments area. No layers, packages, queues or design doc, and lighter rules throughout. Three things still hold: it reads real data only as a snapshot and never writes to shared or production data, it is labelled as an experiment, and anything it spends goes through the system's one path for that (point 7). The whole lane is in [references/experiments.md](references/experiments.md). |
 | **Change inside an existing structure** | A fix, a function, a stage, a screen, a compatible field added to an existing contract. The parts and how they connect stay the same. | Use `functional-coding`. No design doc. |
 | **Architecture work** | Adds or removes a part that is built and deployed on its own, a data store, an external dependency, a contract between parts, or a new kind of runtime (a queue, a GPU host). Or restructures or replaces a system in use. | The rest of this skill. |
 
@@ -102,10 +104,12 @@ Where no value is safe because a wrong one would be a wrong answer (a currency, 
 version), refuse instead of assuming.
 
 **7. One path for every dangerous or costly side effect.** Sending a message, calling a paid
-model, starting a GPU host, writing to production data, delivering to a client: each goes
-through exactly one function. That function is the only place where the check, the cost cap,
-the log and the dry run can live, and a second path skips all of them without anyone noticing.
-A test fails when a second path appears.
+model, starting a GPU host, delivering to a client: each goes through exactly one function.
+That function is the only place where the check, the cost cap, the log and the dry run can
+live, and a second path skips all of them without anyone noticing. A test fails when a second
+path appears. Writing to production data is not on this list, because it is the ordinary work
+of every program that runs in production. It is kept safe another way: only production's own
+programs hold production's key, and each table has one writer.
 
 **8. A silent wrong answer is worse than a crash.** A crash stops at once. A wrong value flows
 into labels, training data and client deliveries and is found weeks later. So: check data where
@@ -171,8 +175,8 @@ Runtime ([references/runtime-and-failure.md](references/runtime-and-failure.md))
 - Every call to another service has a timeout. Retries happen at one layer only.
 - Configuration and secrets live outside the code. Secrets are referred to by name only.
 - Three environments, told apart by what they do: preview proves the code, staging makes and
-  proves, production runs what is proven. A model is built on staging and published to
-  production.
+  proves, production runs what is proven. A branch is not an environment: code is released
+  to production after a check, and a model is built on staging and published.
 
 ## Where agents go wrong here
 
@@ -201,7 +205,8 @@ Read only what the task in front of you needs.
 | [references/boundaries.md](references/boundaries.md) | Deciding the parts, the packages, the deployed units and what may depend on what. |
 | [references/data-and-contracts.md](references/data-and-contracts.md) | The design stores data, passes data between parts, changes a schema or sets access. |
 | [references/runtime-and-failure.md](references/runtime-and-failure.md) | The design has background jobs, queues, GPU work, calls to other services or secrets, or decides what runs in which environment. |
-| [references/ml-systems.md](references/ml-systems.md) | The design trains, publishes or serves a model, buys answers from a paid model, or stores human judgements. |
+| [references/ml-systems.md](references/ml-systems.md) | The design trains, publishes or serves a model, adds a new scope to a model already settled, buys answers from a paid model, or stores human judgements. |
+| [references/experiments.md](references/experiments.md) | Starting, running or promoting an experiment, a prototype or a spike, or a rule seems to stand in one's way. |
 | [references/decisions-and-diagrams.md](references/decisions-and-diagrams.md) | Recording a decision, drawing the system, or reviewing a design. |
 | [references/changing-a-system.md](references/changing-a-system.md) | Replacing or migrating a system that is in use. |
 | [references/repo-layout.md](references/repo-layout.md) | Laying out a repository for a system that needs modularity, or promoting a prototype. |

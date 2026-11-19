@@ -62,6 +62,9 @@ Start here, because this is where designs written by agents grow the most unneed
 
 - **Everything that differs between deployments lives outside the code**, credentials
   included. The repository could be made public without leaking anything.
+- **Each environment's keys are held by that environment's own programs and nowhere else.**
+  Production's key is on no laptop and in no other environment. A person works in production
+  signed in, with their role.
 - **A secret is referred to by its name and where it lives**. Its value is
   never written, printed, committed or asked for. An example file lists variable names only.
 - **Starting costly work requires a credential, checked at the trigger**.
@@ -69,23 +72,64 @@ Start here, because this is where designs written by agents grow the most unneed
 
 ## Environments
 
-- **Three environments, told apart by what they do.** Preview proves the code, on mock data,
-  and spends nothing. Staging makes and proves: training, fine-tuning, and a major change
-  tried whole, on real data. Production runs what is proven.
+- **Three environments, told apart by what they do.** Preview is the test bench: it proves
+  the code, on invented data, and spends nothing. Staging is the workshop: it makes and
+  proves, on read-only copies of real data. Production runs what is proven, on live data.
+- **A branch is not an environment.** A branch is a version of the code. An environment is a
+  place code runs, with its own data and its own keys. The two do not map one to one:
+
+  | Code | Preview | Staging | Production |
+  | --- | --- | --- | --- |
+  | A pull request's branch | Yes, automatically | Only as a trial, on loan | Never |
+  | An experiment's branch | Its tests | Yes, as that experiment's runs | Never |
+  | `main`, any commit | Yes, for the release check | Yes, for builds | Not yet |
+  | `main`, the released commit | | | Yes, and nothing else |
+
+- **Three words, one each.** Code is *released*. A model is *published*
+  ([ml-systems.md](ml-systems.md)). An experiment is *promoted* into the system
+  ([experiments.md](experiments.md)). None of the three happens by merging alone.
+- **Code is released after a check, not by the merge.** A merge to `main` builds the new
+  version without switching to it. One thin run through the whole system passes on preview,
+  and then the version is switched on. Rolling back is switching to the version before it. A
+  major change also passes the broad run before it is merged. A schema change goes out with
+  the merge, ahead of the code, so it must work with the code still running
+  ([data-and-contracts.md](data-and-contracts.md)).
+- **Staging holds three kinds of run.** A *build* makes a model for publishing, from a commit
+  on `main`. An *experiment* answers a question, from its own branch, and is never published.
+  A *trial* runs a major change whole, on a branch staging is lent to. Builds and experiments
+  run side by side: each records the commit it runs, reads snapshots without changing them,
+  writes under its own run identifier and has its own hardware. Only a trial is exclusive,
+  because it needs staging's deployed code: one at a time, and staging goes back to `main`
+  when it ends. A run already going finishes on the commit it started with.
 - **Staging is not a lesser environment.** It holds real data, spends real money and makes
-  things that cannot be rebuilt cheaply. Every rule for production holds there. What differs
-  is what it does, not how carefully.
-- **Code moves by merge. A model moves by being published** ([ml-systems.md](ml-systems.md)).
-  A major change reaches production through staging.
-- **Each environment keeps its own data store, and data crosses between them as files.**
-  Production exports a snapshot with an identifier. Staging reads the file, never production's
-  live tables. An environment's data is written only by that environment.
-- **Staging does one thing at a time.** Nothing is deployed to it while a long run is live.
-- **Nothing outside staging and production sees real data or spends money.** A check that
-  needs either is not a preview check.
+  things that cannot be rebuilt cheaply. Access, backups and the one path for spending hold
+  there as in production. What differs is what it does, not how carefully.
+- **Each environment keeps its own data store and its own keys. Data crosses as files, on a
+  shelf.** Production puts out a snapshot and staging puts out a bundle. Each is one archive
+  with an identifier that is never reused, a manifest and a hash, kept in the sender's own
+  storage and fetched by the receiver through an expiring, read-only link. No environment
+  holds another's key, none reads another's live tables, and an environment's data is written
+  only by that environment.
+- **Real data lives in production, in staging, and in a snapshot fetched through such a
+  link.** A laptop may import a snapshot into its own local stack to check something or to
+  experiment. Preview never holds real data, and no laptop holds production's key.
+- **Each pull request gets its own preview database**, built from its migrations and the
+  seed, so one change's schema never meets another's.
+- **Nothing in preview sees real data or spends money.** A check that needs either is not a
+  preview check: it belongs to a build, an experiment or a trial.
 
 ## Knowing it works
 
 - **Alert on what the consumer would notice**: a job is late, an output is missing, an
   output fails its check on a small set of known cases. Internal causes are for diagnosis, not
   for alerts.
+- **After every run in production, record the numbers that would show it going wrong**, as
+  rows a person and a program can both read: whether the output arrived and on time, the share
+  of known cases still right, how far the inputs have moved from those the model was built
+  on (against the reference kept in its bundle), how the scores or labels are spread, how many
+  records were refused or set aside, what the run spent, and for a served model how long it
+  takes to answer and how often it fails. One task writes them and one function sends the
+  alerts, to one place.
+- **Each of these numbers has a line it must not cross, written down before it is needed.**
+  Crossing it alerts the owner. Crossing the line for the known cases also turns a refresh
+  into a new build ([ml-systems.md](ml-systems.md)).

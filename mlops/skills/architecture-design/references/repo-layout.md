@@ -23,6 +23,9 @@ anything under `tests/`.
 Experiments may import from the system's packages. Nothing in the system imports from an
 experiment. An experiment does not write to shared or production data; it reads a snapshot.
 What it spends on paid calls or paid hardware goes through the system's one path for that.
+Each experiment carries its own `pyproject.toml`, so its libraries stay out of the system's
+lockfile. The lighter rules it runs under, the charter its README holds and how it is
+promoted are in [experiments.md](experiments.md).
 
 **Promotion.** An experiment moves into the system when it is rerun on a schedule, something
 else depends on its output, it is deployed, or its output goes to a client. Promotion is a
@@ -46,12 +49,13 @@ repo/
 │   └── serve/               a trained model served over HTTP
 ├── packages/              shared code, one concern each, no entry points; apps and
 │   │                      sidecars import these, never the reverse
-│   ├── contracts/           each contract defined once, for every language that reads it
+│   ├── contracts/           each contract defined once, as a JSON Schema file, with the
+│   │                        types every language reads generated from it
 │   ├── db/                  the database clients, one access entry point per runtime
 │   ├── storage/             files in and out
 │   ├── config/              loading and validating configuration
 │   ├── logging/
-│   ├── ai/                  the one path for calls to a paid model
+│   ├── ai/                  the one path for calls to a paid model, from every language
 │   └── gpu/                 host power and health checks
 ├── supabase/              database migrations
 ├── config/                what varies, as data: per source, customer, category, order;
@@ -67,9 +71,11 @@ repo/
 │   ├── data/                the pipeline over the mock data, the known cases
 │   ├── ml/                  model behaviour, the split, training checks
 │   ├── e2e/                 one thin run per main path, on the reference scope
+│   ├── release/             the one run that must pass before a commit is released
 │   └── known-cases/, seed/, support/
-├── .github/workflows/     the test pipeline: one file per stage
-├── experiments/           prototypes and one-offs; nothing imports from here
+├── .github/workflows/     the pipeline: one file per stage, and the release
+├── experiments/           one folder per experiment, each with its own pyproject.toml
+│                          and a README that holds its charter; nothing imports from here
 ├── logs/ state/ outputs/ checkpoints/ models/     local run data, not committed
 ├── .env.example           variable names only, no values
 └── README.md, AGENTS.md   short; they point to docs/, they do not restate it
@@ -81,8 +87,8 @@ and a stage of the pipeline runs a folder. In a single app every kind sits under
 
 A package used from more than one language is still one package. The TypeScript code is the
 package itself and the Python code sits in a `python/` folder inside it, for example
-`packages/db/python/`. A contract shared by both is defined once, in one schema, and both
-languages read their types from it.
+`packages/db/python/`. A contract shared by both is defined once, in one JSON Schema file,
+and both languages read types generated from it.
 
 ## What the layout expresses
 
@@ -108,7 +114,7 @@ when the next one is forced.
 
 | Size | Shape |
 | --- | --- |
-| Prototype inside a system | One folder under `experiments/`. Flat files. A short README saying what question it answers. |
+| Prototype inside a system | One folder under `experiments/`. Flat files, its own `pyproject.toml`, and a README holding its charter ([experiments.md](experiments.md)). |
 | A one-off repository: single use or a single need | One `src/` and one `scripts/` at the root. Nothing else. |
 | One small system: one app and nothing beside it | The app at the root with one entry point (Python: one package under `src/<name>/`; TypeScript: the app, with shared code in `lib/`). `scripts/` for what is run by hand. Then `config/`, `tests/`, `docs/decisions/` and `experiments/` as they are needed. No `apps/`, `sidecars/` or `packages/`. |
 | Several programs that run in different places, for different purposes | The full layout above: `apps/`, `sidecars/` and `packages/`, keeping only the folders the system needs. |

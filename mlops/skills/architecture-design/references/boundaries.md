@@ -73,9 +73,11 @@ runner, and do not add an abstraction layer before it is needed. Resolved as:
 - **Elsewhere, no layer** until there is a second implementation or a test that needs one.
 
 **One path for each dangerous or costly side effect**. Sending a message,
-calling a paid model, starting paid hardware, writing to production data, delivering to a
-client: each goes through exactly one function, and a check fails if a second path appears.
-That function holds the permission check, the cost cap, the log and the dry run.
+calling a paid model, starting paid hardware, delivering to a client: each goes through
+exactly one function, and a check fails if a second path appears. That function holds the
+permission check, the cost cap, the log and the dry run. Writing to production data is the
+ordinary work of production's programs and is not funnelled through one function: it is held
+by who has production's key and by one writer per table (below).
 
 ## Interfaces and ownership
 
