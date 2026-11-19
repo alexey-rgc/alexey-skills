@@ -1,8 +1,8 @@
 ---
 name: functional-coding
 description: >-
-  How to write and change code inside an existing structure (DRAFT 0.1, under review). Use
-  whenever a part of a system is implemented or adjusted: writing or changing a function, a
+  How to write and change code inside an existing structure. Use whenever a part of a system
+  is implemented or adjusted: writing or changing a function, a
   class, a data record or a module, adding a field to a record, creating a file, deciding where
   a piece of code or a type goes, fixing a bug, refactoring, and writing comments or
   docstrings. Also use before handing a change over, to take out what was not asked for. Not
@@ -13,8 +13,8 @@ description: >-
 
 # Functional coding
 
-Draft 0.1. This is a way of writing and changing code inside a structure that already exists.
-It is guidance with reasons, not a rulebook. Use judgement. When the situation calls for
+This is a way of writing and changing code inside a structure that already exists. It is
+guidance with reasons, not a rulebook. Use judgement. When the situation calls for
 something else, do that and say why in one line.
 
 **The owner**, throughout this skill, is the person who actively maintains and works on the

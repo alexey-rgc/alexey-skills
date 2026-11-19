@@ -115,3 +115,4 @@ Read only what the task needs.
 - `architecture-design`: when the work adds a part, a store or a contract.
 - `testing-principles`: the stages of the test pipeline, and where the denial tests live and
   run.
+- `functional-coding`: how the functions, records and files behind a screen are written.
