@@ -58,8 +58,8 @@ Lint rules, in the unit stage. They run in one process and fail the push.
   programs that run in production, on no laptop and in no other environment. The check is an
   inventory of where that key is set: the production settings of the hosting platforms, and
   nowhere else. Which program writes which table is the rule at the end of this file.
-- **The stand-in for a paid service refuses to start outside preview.** A small test sets the
-  environment to staging and to production and expects the refusal. Unit stage.
+- **The fake that ships with the code refuses to start outside preview.** A small test sets
+  the environment to staging and to production and expects the refusal. Unit stage.
 - **Server and browser.** The module that holds the secret key is marked server-only, so the
   build of the change fails if it reaches a browser bundle. The key never sits in a variable
   the browser can read.
@@ -72,8 +72,8 @@ Lint rules, in the unit stage. They run in one process and fail the push.
   regenerates them and fails when the result differs from what is committed. Unit stage.
 - **The entry check is tested with the invalid examples**: each is refused, with its reason
   recorded. Unit stage.
-- **A test double and a stand-in are checked against the real service on a schedule.** Where
-  the service is paid, that is a paid test.
+- **A fake is checked against the real service from time to time.** Where the service is
+  paid, that is a paid test.
 - A boundary check says who may talk to whom. A contract test says that what crosses still
   fits. A boundary needs both.
 
@@ -112,7 +112,7 @@ broken, a database role per program is the fix, and that is a decision for the o
 | One door to infrastructure | A lint rule banning the library outside its package | Unit |
 | One path for a costly side effect | The same ban; small tests of the one function; the rerun count; no paid credential in automatic stages | Unit, pull request |
 | Production's key | An inventory of where it is set | Pull request |
-| The stand-in for a paid service | A test that it refuses to start in staging and production | Unit |
+| The fake that ships with the code | A test that it refuses to start in staging and production | Unit |
 | Server and browser | The build fails | Pull request |
 | Contracts between parts | Shared examples on both sides; generated types up to date | Unit |
 | Access rules | Denial tests as each kind of user; the inventory | Pull request |

@@ -31,9 +31,10 @@ project. They approve a design and hold the `owner` role in the finished app. Wr
 | A new app | The same document, with its access table sent to the owner first, on its own. `tech-stack` picks the stack; `architecture-design` applies when the app adds a deployed part or a data store. |
 
 A screen is looked at on a preview, which shows mock data only. A check that needs real data
-is made on staging, as a trial of the branch. What people decide on a screen, a review
-verdict for one, is written in production only. A merged screen reaches production when the
-release check passes, not at the merge. `tech-stack` has the three environments.
+is made on a laptop, against a downloaded snapshot in a local stack. What people decide on a
+screen, a review verdict for one, is written in production only. A merged screen is live, so
+it is merged only when the pull request's checks pass. `tech-stack` has the three
+environments.
 
 ## What matters most
 

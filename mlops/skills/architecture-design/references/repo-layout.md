@@ -67,13 +67,13 @@ repo/
 ├── tests/                 what runs against the test environment; small tests sit
 │   │                      beside each app, sidecar and package, in its own tests/unit/
 │   ├── integration/         one part through its real entry point
-│   ├── deployment/          migrations applied, the deployed change starts, access refused
+│   ├── deployment/          migrations applied, the deployed change starts, access
+│   │                        refused, one run through the whole system
 │   ├── data/                the pipeline over the mock data, the known cases
 │   ├── ml/                  model behaviour, the split, training checks
 │   ├── e2e/                 one thin run per main path, on the reference scope
-│   ├── release/             the one run that must pass before a commit is released
 │   └── known-cases/, seed/, support/
-├── .github/workflows/     the pipeline: one file per stage, and the release
+├── .github/workflows/     the test pipeline: one file per stage
 ├── experiments/           one folder per experiment, each with its own pyproject.toml
 │                          and a README that holds its charter; nothing imports from here
 ├── logs/ state/ outputs/ checkpoints/ models/     local run data, not committed

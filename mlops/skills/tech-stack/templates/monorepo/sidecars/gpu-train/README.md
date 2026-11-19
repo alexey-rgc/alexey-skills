@@ -12,10 +12,9 @@ The training and fine-tuning service on the GPU host.
 - **Stack**: Python, FastAPI with uvicorn, in the uv workspace. Copy the pattern of `sidecars/pipeline/`.
 - **Entry point**: one, the service.
 - **Environment**: staging. This service runs builds: training that ends in a bundle for
-  publishing, from a commit on `main`. Production never trains. An experiment's exploratory
+  production, with the code on `main`. Production never trains. An experiment's exploratory
   run does not go through this service: it is a script on a host held for a capped session.
-- **Code on the host**: an image the pipeline builds for one commit. The host pulls it when it
-  starts, and the run records the commit.
+- **Code on the host**: one commit of `main`, recorded with the run.
 - **Calls**: over HTTPS, behind a bearer token. No SSH tunnel from a task to the host.
 - **Progress**: a job that can run over a minute writes its progress to database rows.
 - **Checkpoints**: the job saves its training state at regular intervals (weights, optimiser,

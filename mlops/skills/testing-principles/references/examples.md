@@ -132,11 +132,10 @@ markers = ["paid: costs money; runs only when the owner approved the run"]
 
 How the approved run switches paid tests on (a flag, a setting) is the project's choice.
 
-The shape every pipeline file shares. Each stage's file differs only in these four places:
+The shape every pipeline file shares. Each stage's file differs only in these three places:
 
 ```yaml
-on: <the stage's trigger>            # push, pull_request, a merge to main, or a nightly schedule
-concurrency: test-branch             # only for stages that share the lasting test database
+on: <the stage's trigger>            # push, pull_request, or a start by hand
 jobs:
   stage:
     env: <only what this stage may read>   # paid credentials appear in the paid file alone

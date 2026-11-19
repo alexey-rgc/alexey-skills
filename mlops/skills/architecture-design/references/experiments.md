@@ -3,7 +3,8 @@
 Read this when starting, running or promoting an experiment, a prototype or a spike, and when
 a rule in any of the companion skills seems to stand in an experiment's way.
 
-An experiment answers a question, and most are thrown away. The rules that protect a system
+An experiment answers a question, and most are thrown away. A big change to the system that
+needs real data before it is merged is also run as an experiment. The rules that protect a system
 would only slow one down, so an experiment runs under fewer of them. This file is the one
 definition of that lane. `tech-stack`, `testing-principles` and `functional-coding` point here
 and do not restate it.
@@ -35,8 +36,8 @@ and do not restate it.
 
 ## What still holds
 
-- **Real data only as a snapshot, read and never changed**: on staging, or imported into a
-  local stack through an expiring link ([runtime-and-failure.md](runtime-and-failure.md)).
+- **Real data only as a snapshot, read and never changed**: on staging, or downloaded to a
+  local stack through a link that expires ([runtime-and-failure.md](runtime-and-failure.md)).
   Never production's live tables, and never production's key.
 - **Spending goes through the system's one path**, under a cap for the session that the owner
   approved. A rented host has an end time set when it is powered on, and the watchdog powers
@@ -73,9 +74,8 @@ happening, say so and ask the owner. Promotion is the owner's decision.
 Promotion means rewriting the useful part into an app, a sidecar or a package, with a contract
 and tests. Moving the folder is not promotion. It is sized like any other change: a method
 that keeps the system's parts is a change inside the structure, and one that adds a part is
-architecture work. From that point every rule applies in full:
-the libraries it brought are approved or replaced, `functional-coding` and the lint limits
-hold, and the change reaches production like any other
-([runtime-and-failure.md](runtime-and-failure.md), Environments). A new method then replaces a
-model in force one scope at a time, each through a build. Until a scope is rebuilt, the
-released code goes on running its old model ([ml-systems.md](ml-systems.md)).
+architecture work. From that point every rule applies in full: the libraries it brought are
+approved or replaced, `functional-coding` and the lint limits hold, and the change is merged
+like any other. An experiment that proposes a new method ends with the method's check, and
+the method then replaces the models in force one scope at a time
+([ml-systems.md](ml-systems.md), Checking a model).

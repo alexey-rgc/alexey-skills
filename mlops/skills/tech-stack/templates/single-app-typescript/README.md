@@ -17,16 +17,14 @@ This template holds only the files that go around a Next.js app. The app itself 
    (`tsc --noEmit`) and `test` (`vitest run tests/unit`).
 4. Run `pnpm install` and commit `pnpm-lock.yaml`.
 5. Fill in `rgc-engineering.yaml` and trim `.env.example` to the names the code reads.
-6. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `release.yml`, `nightly.yml`
-   and `nightly-paid.yml` until the project has its preview environment (Supabase branching
-   switched on for the repository, with a lasting branch for `test`), then bring each back
-   from the template with the first test of its stage. Until `release.yml` is back, a merge
-   goes live by the platforms' defaults, so bring it back before anything in production is
-   worth protecting. They call scripts the project adds to
-   `package.json` at that point: `test-environment:branch` (waits for a pull request's
-   database branch and hands its URL and keys to the job), `test-environment:rebuild`,
-   `test-environment:deploy`, `release:stage`, `release:switch`, `release:rollback`, `release:staging`,
-   `test:deployment`, `test:integration`, `test:release`, `test:nightly` and `test:paid`.
+6. Keep `.github/workflows/push.yml`. Delete `pull-request.yml`, `nightly.yml` and
+   `nightly-paid.yml` until the project has its preview environment (Supabase branching
+   switched on for the repository), then bring each back from the template with the first
+   test of its stage. They call scripts the project adds to `package.json` at that point:
+   `test-environment:branch` (waits for a pull request's database branch and hands its URL
+   and keys, and the address of its preview, to the job), `test:deployment`,
+   `test:integration`, `test:nightly` and `test:paid`. Then set GitHub to require the
+   pull-request checks and an up-to-date branch before a merge.
 7. Delete this section.
 
 Tests are laid out in [tests/README.md](tests/README.md).

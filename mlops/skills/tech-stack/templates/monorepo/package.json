@@ -11,7 +11,6 @@
     "test": "turbo run test",
     "test:deployment": "uv run --all-packages pytest tests/deployment",
     "test:integration": "uv run --all-packages pytest tests/integration",
-    "test:release": "uv run --all-packages pytest tests/release",
     "test:nightly": "uv run --all-packages pytest tests/data tests/ml tests/e2e -rs",
     "test:paid": "uv run --all-packages pytest tests/data tests/ml tests/e2e -m paid --paid",
     "typecheck": "turbo run typecheck",

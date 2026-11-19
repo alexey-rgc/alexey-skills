@@ -72,57 +72,41 @@ Start here, because this is where designs written by agents grow the most unneed
 
 ## Environments
 
-- **Three environments, told apart by what they do.** Preview is the test bench: it proves
-  the code, on invented data, and spends nothing. Staging is the workshop: it makes and
-  proves, on read-only copies of real data. Production runs what is proven, on live data.
-- **A branch is not an environment.** A branch is a version of the code. An environment is a
-  place code runs, with its own data and its own keys. The two do not map one to one:
+| | Preview | Staging | Production |
+| --- | --- | --- | --- |
+| Data | Fake | A copy of real data | Live |
+| What happens there | Tests. Each pull request gets its own copy | Models are trained and experiments run | The live code and the live models run. It never trains |
+| Code it runs | The pull request's branch | `main`, and an experiment's branch for that experiment's runs | `main` |
 
-  | Code | Preview | Staging | Production |
-  | --- | --- | --- | --- |
-  | A pull request's branch | Yes, automatically | Only as a trial, on loan | Never |
-  | An experiment's branch | Its tests | Yes, as that experiment's runs | Never |
-  | `main`, a commit just merged | Yes, for the release check | Not yet | Not yet |
-  | `main`, the released commit | | Yes, for builds | Yes, and nothing else |
-
-- **Three words, one each.** Code is *released*. A model is *published*
-  ([ml-systems.md](ml-systems.md)). An experiment is *promoted* into the system
-  ([experiments.md](experiments.md)). None of the three happens by merging alone.
-- **Code is released after a check, not by the merge.** A merge to `main` stages the new
-  version without switching to it. One thin run through the whole system passes on preview,
-  and then the version is switched on. Rolling back is switching to the version before it. A
-  major change also passes the broad run before it is merged. A schema change goes out with
-  the merge, ahead of the code, so it must work with the code still running
-  ([data-and-contracts.md](data-and-contracts.md)).
-- **Staging holds three kinds of run.** A *build* makes a model for publishing, from the
-  released commit of `main`. An *experiment* answers a question, from its own branch, and is never published.
-  A *trial* runs a major change whole, on a branch staging is lent to. Builds and experiments
-  run side by side: each records the commit it runs, reads snapshots without changing them,
-  writes under its own run identifier and has its own hardware. Only a trial is exclusive,
-  because it needs staging's deployed code: one at a time, started by the owner, and staging
-  goes back to `main` when it ends. While staging is lent to a trial no build starts, since a
-  build needs staging on released code. Experiments carry on, and a run already going finishes
-  on the commit it started with.
+- **`main` is the live code, and the only lasting branch.** Staging and production both run
+  it. Every other branch is work in progress: it runs in preview, or on staging as an
+  experiment.
+- **Code goes live by merging, and a merge needs its checks.** A pull request's checks
+  include one run through the whole system, on fake data. A branch must be up to date with
+  `main` before it merges, so what was checked is what goes live. Undoing is switching back
+  to the version before. A schema change goes out with the merge, so it must work with the
+  code that was running before it ([data-and-contracts.md](data-and-contracts.md)).
+- **A model goes live by a build that passed its checks** ([ml-systems.md](ml-systems.md)),
+  never through a branch.
+- **Staging runs two kinds of work: builds and experiments.** A build trains a model for
+  production, with the code on `main`. An experiment answers a question, with the code on its
+  own branch, and nothing it makes goes to production ([experiments.md](experiments.md)).
+  They run side by side: each has its own hardware, reads the data copy without changing it,
+  and writes under its own run identifier.
+- **A big change that needs real data before it is merged is run as an experiment.** There is
+  no other way to put unmerged code in front of real data.
 - **Staging is not a lesser environment.** It holds real data, spends real money and makes
   things that cannot be rebuilt cheaply. Access, backups and the one path for spending hold
-  there as in production. What differs is what it does, not how carefully.
-- **Each environment keeps its own data store and its own keys. Data crosses as files, on a
-  shelf.** Production puts out a snapshot and staging puts out a bundle. Each is one archive
-  with an identifier that is never reused, a manifest and a hash, kept in the sender's own
-  storage and fetched by the receiver through an expiring, read-only link. No environment
-  holds another's key, none reads another's live tables, and an environment's data is written
-  only by that environment.
-- **Real data lives in production, in staging, and in a snapshot fetched through such a
-  link.** A laptop may import a snapshot into its own local stack to check something or to
-  experiment. Preview never holds real data, and no laptop holds production's key.
-- **Each pull request gets its own preview database**, built from its migrations and the
-  seed, so one change's schema never meets another's.
-- **Nothing in preview sees real data, and nothing there spends money except a paid test
-  run the owner starts.** A check that needs real data is not a preview check: it belongs to
-  a build, an experiment or a trial.
-- **Links between environments are carried by whoever starts the receiving run**: the owner,
-  or the pipeline acting on the owner's start. A link is not a key. It opens one archive,
-  read-only, for a short time.
+  there as in production.
+- **Production and staging never read each other's database.** They pass two kinds of file
+  through one exchange folder that holds nothing else. Production puts in a copy of its data
+  (a snapshot). Staging puts in a finished model with its record (a bundle). Each file has an
+  identifier that is never reused, and a hash.
+- **A snapshot may be downloaded to a laptop** through a link that expires, to check
+  something or to experiment on a local stack. Preview never holds real data, and no laptop
+  holds production's key.
+- **Nothing in preview sees real data, and nothing there spends money** except a paid test
+  run the owner starts.
 
 ## Knowing it works
 

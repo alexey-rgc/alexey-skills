@@ -1,6 +1,8 @@
 # Every pull request: the unit stage again, then deployment and integration against this pull
-# request's own database branch. Needs the preview environment: leave this file out until the
-# project has one.
+# request's own database branch. The deployment tests end with one run through the whole
+# system on this pull request's preview. GitHub is set to require these checks, and an
+# up-to-date branch, before a merge: a merge is what goes live. Needs the preview environment:
+# leave this file out until the project has one.
 name: pull-request
 
 on:
@@ -39,6 +41,8 @@ jobs:
       # Lets the script below read this pull request's database branch. Nothing else.
       TEST_SUPABASE_ACCESS_TOKEN: ${{ secrets.TEST_SUPABASE_ACCESS_TOKEN }}
       TEST_PULL_REQUEST: ${{ github.event.pull_request.number }}
+      # Lets the whole-system run start a task on this pull request's preview branch.
+      TEST_TRIGGER_SECRET_KEY: ${{ secrets.TEST_TRIGGER_SECRET_KEY }}
       TEST_RUN_ID: pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
       # No credential for a paid service here, on purpose.
     steps:

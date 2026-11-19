@@ -7,8 +7,8 @@ description: >-
   external dependency or a contract between parts, planning a migration or rewrite, writing a
   design doc or a decision record, laying out a new repository, or turning a prototype into a
   real system. Also use when asked "how should we structure this" or to review a proposed
-  design, when deciding what runs in preview, staging or production, how code is released or
-  a model published, and when starting, running or promoting an experiment or a prototype
+  design, when deciding what runs in preview, staging or production, how code and models
+  reach production, and when starting, running or promoting an experiment or a prototype
   (the lighter rules for exploratory work are defined here). Not for implementing or fixing
   a part inside an existing structure (that is functional-coding).
 ---
@@ -174,9 +174,10 @@ Runtime ([references/runtime-and-failure.md](references/runtime-and-failure.md))
 - A job runs through the same entry point and code path wherever it runs.
 - Every call to another service has a timeout. Retries happen at one layer only.
 - Configuration and secrets live outside the code. Secrets are referred to by name only.
-- Three environments, told apart by what they do: preview proves the code, staging makes and
-  proves, production runs what is proven. A branch is not an environment: code is released
-  to production after a check, and a model is built on staging and published.
+- Three environments, told apart by what they do: preview tests the code on fake data,
+  staging trains models on a copy of real data, production runs live. One branch, `main`, is
+  the live code. Code goes live by a merge that passed its checks, and a model by a build
+  that passed its checks.
 
 ## Where agents go wrong here
 

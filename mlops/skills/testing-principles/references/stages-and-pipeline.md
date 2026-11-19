@@ -14,28 +14,25 @@ it cost?
 
 Every stage after unit runs against a hosted environment set aside for tests.
 
-- **What it is**: the preview environment. Hosted databases and hosted storage of the same
+- **What it is**: the preview environment. A hosted database and hosted storage of the same
   kind as production, used only by tests and by the previews of pull requests. It is not
   production, not staging and not a development database. No test points at those.
-- **One database per pull request, and one that lasts.** A pull request's tests run against a
-  database built for that pull request, so one change's schema never meets another's and its
-  runs do not wait their turn. The release check and the broad run share one lasting test
-  database, and take turns on it.
+- **One per pull request.** A pull request's tests run against a database built for that pull
+  request, so one change's schema never meets another's and no run waits its turn.
 - **What it holds**: mock data and mock models. Mock data is invented, small and shaped like
   the real thing. A mock model is a tiny model with the real one's interface. No real client
-  data goes in, and so no model the project trained on real data is scored here.
+  data goes in, and so no model trained on real data is checked here.
 - **How it is filled**: from the repository: the migrations build the schema and
-  `tests/seed/` fills it. Any of these databases can be rebuilt from nothing, so nobody edits
-  one by hand.
-- **Who reaches it**: the pipeline, and the preview deployment of each pull request. Its
+  `tests/seed/` fills it. It can be rebuilt from nothing, so nobody edits it by hand.
+- **Who reaches it**: the pipeline, and the preview deployment of the pull request. Its
   credentials live in the pipeline's secrets and in the hosting platforms' preview settings,
   and nowhere else. Laptops keep pointing at their own local stack for development, and no
   laptop points at the test environment.
 - **Runs keep apart**: each run writes under its own run id and reads only that, so a
   leftover row from an earlier run cannot make a test pass or fail.
-- **No paid credentials**: the environment's secrets include nothing that spends money. In a
-  deployed preview, paid services are answered by a stand-in that ships with the code. In a
-  test that runs in one process, by a test double.
+- **No paid credentials**: the environment's secrets include nothing that spends money. Paid
+  services are answered by a fake: one that ships with the code in a deployed preview, one
+  from `tests/support/` in a test that runs in one process.
 
 ## The stages
 
@@ -54,39 +51,26 @@ Every stage after unit runs against a hosted environment set aside for tests.
 
 Runs the unit stage first, then these two, in the pipeline, against the test environment.
 
-- **Deployment** (`tests/deployment/`): would this change deploy and start? The pull request's
-  database is built from its migrations, the way a deploy applies them. The deployed
+- **Deployment** (`tests/deployment/`): would this change deploy, start and work? The pull
+  request's database is built from its migrations, the way a deploy applies them. The deployed
   preview of the change starts and answers its health check at the right commit. Access rules
   refuse what they should.
 - **Integration** (`tests/integration/`): one part run through its real entry point against
   the test database and storage, with fakes in place of paid services. This is where reruns
   are tested: a stage run twice, and once after an interruption, ends in one state and makes
   one paid call (counted on the fake).
+- **One run through the whole system**, on a tiny input, closes the deployment tests: the
+  main path of the pipeline, and for a web app the one journey that must work. A merge is
+  what goes live, so this run is the last check before it.
+- **These checks are required before a merge**, on a branch that is up to date with the main
+  branch.
 - **Budget**: about ten minutes.
 
-### Release check: every merge to the main branch
+### Data, ML and end to end: the nightly test, on demand
 
-A merge builds the new version without switching to it. The release check decides whether it
-is switched on.
-
-- **Holds** (`tests/release/`): one or two thin runs through the whole deployed system, on a
-  tiny input: the main path of the pipeline, and for a web app the one journey that must
-  work.
-- **Runs**: in the pipeline, against the new commit deployed to the preview environment on a
-  branch kept for that, with the lasting test database rebuilt from the commit's migrations
-  and the seed.
-- **Budget**: minutes. It runs on every merge, so anything slower belongs to the broad run.
-- **A pass switches the version on. A fail leaves the version before it running**, and the
-  owner is told. An ordinary change waits for nothing else.
-
-### Data, ML and end to end: the broad run
-
-Runs in the pipeline, on a hosted machine, against the test environment: each night that the
-main branch has moved, and by hand on the branch of a major change, which is not merged until
-it passes. The run starts by rebuilding the lasting test database from the commit's
-migrations and the seed, and by deploying the commit to the preview environment on the branch
-kept for that. The end-to-end tests run against that deployment, never against staging or
-production.
+It keeps its name and has no schedule. Someone starts it on a pull request, and it runs in
+the pipeline, on a hosted machine, against that pull request's database and preview. Start
+it before merging a big change. An ordinary change does not wait for it.
 
 - **Data** (`tests/data/`): the mock data checked against its written expectations; the
   known-case set pushed through the real pipeline.
@@ -95,7 +79,7 @@ production.
   prompts and models.
 - **End to end** (`tests/e2e/`): one thin run per main path through the whole deployed system,
   on a tiny input. For a web app, the main journeys in a browser.
-- The free part starts by itself. The paid part has no schedule and waits for the owner
+- Neither the free part nor the paid part has a schedule. The paid part waits for the owner
   (below).
 
 ## Tests that cost money
@@ -116,9 +100,10 @@ host, a paid model or API call, a paid outside service.
 - **A paid test calls the real service from the pipeline's own machine**, where the
   credential is. A deployed preview holds no paid credential, so a paid test never goes
   through one.
-- **A paid test proves the paid path works, and may score a prompt against a hosted model on
-  cleared cases. It does not score a model the project trained.** That is done in the model's
-  build, on staging (`architecture-design`, the ML reference).
+- **A paid test proves the paid path works**: a hosted model answers a prompt on cleared
+  cases, a GPU host boots, runs a mock model and powers off. It does not check a model the
+  project trained. That is done in the model's build, on staging (`architecture-design`, the
+  ML reference).
 - **Not approved means skipped**, and the report says skipped. It never reads as passed.
 
 ## The pipeline files
@@ -131,20 +116,18 @@ calls.
 .github/workflows/
 ├── push.yml             every push: the unit stage
 ├── pull-request.yml     every pull request: unit, then deployment and integration
-├── release.yml          every merge to main: the release check, then the switch
-├── nightly.yml          the broad run: the free data, ML and end-to-end tests, each night
-│                        and by hand on the branch of a major change
+├── nightly.yml          the nightly test: the free data, ML and end-to-end tests, started
+│                        by hand on a pull request
 └── nightly-paid.yml     the paid tests; no schedule, started by hand by the owner
 ```
 
-The shape the five files share is in [examples.md](examples.md).
+The shape the four files share is in [examples.md](examples.md).
 
 | Stage | Command (pytest shown as the example) |
 | --- | --- |
 | Unit | lint, type check, `pytest tests/unit` |
 | Deployment | `pytest tests/deployment` |
 | Integration | `pytest tests/integration` |
-| Release check | `pytest tests/release` |
 | Data, ML, end to end | `pytest tests/data tests/ml tests/e2e` |
 | The same, paid | `pytest tests/data tests/ml tests/e2e -m paid --paid` |
 
@@ -153,6 +136,5 @@ One command per stage and one folder per command. Which service runs the pipelin
 
 ## Reports
 
-Every run says what ran, what failed and what was skipped. The nightly result goes to the
-owner, and so does a release check that failed. A stage that ran nothing does not report
-success.
+Every run says what ran, what failed and what was skipped. The nightly test's result goes to
+the owner. A stage that ran nothing does not report success.
