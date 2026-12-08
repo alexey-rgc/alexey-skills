@@ -1,6 +1,6 @@
 {
   "name": "mlops",
-  "version": "1.11.1",
+  "version": "1.11.2",
   "description": "MLOps skills for architecture, stack and release workflows, frontend, testing, functional coding and model evaluation.",
   "author": {
     "name": "alexey-rgc"

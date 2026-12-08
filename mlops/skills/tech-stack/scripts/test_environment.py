@@ -43,6 +43,32 @@ def checked_pr(read, env, repo_api, number, sha):
     return head["ref"]
 
 
+def require_migrated(read, repo_api, gh_token, check_run_id, sha):
+    """Raises unless Supabase's deployment check on `sha` has completed with success."""
+    opened = read(f"{repo_api}/check-runs/{check_run_id}", gh_token)
+    if opened["head_sha"] != sha:
+        raise Waiting(
+            "waiting for database migrations at the tested commit: the latest "
+            f"deployment is for {opened['head_sha'][:7]}"
+        )
+    # Supabase opens several check runs of one name on a commit and completes only the last:
+    # the one a deployment names stays in progress for ever (seen 2026-12-08). The verdict
+    # is the latest check run of that name, from the same GitHub app, on the tested commit.
+    query = urlencode({"check_name": opened["name"], "app_id": opened["app"]["id"]})
+    listed = read(f"{repo_api}/commits/{sha}/check-runs?filter=latest&{query}", gh_token)
+    checks = listed["check_runs"]
+    if not checks:
+        raise Waiting("waiting for the database deployment check")
+    check = max(checks, key=lambda c: c["started_at"])
+    if check["status"] != "completed" or check["conclusion"] in ("skipped", "neutral"):
+        raise Waiting(
+            "waiting for database migrations at the tested commit: the check is "
+            f"{check['status']}, {check['conclusion']}"
+        )
+    if check["conclusion"] != "success":
+        raise ValueError("preview database deployment failed")
+
+
 def database(read, env, branch, number, sha):
     repo_api = "https://api.github.com/repos/" + env["GITHUB_REPOSITORY"]
     token = env["TEST_SUPABASE_ACCESS_TOKEN"]
@@ -72,11 +98,7 @@ def database(read, env, branch, number, sha):
     latest = max(runs, key=lambda a: a["created_at"])
     if not latest.get("check_run_id"):
         raise Waiting("waiting for the database deployment check")
-    check = read(f"{repo_api}/check-runs/{int(latest['check_run_id'])}", env["GH_TOKEN"])
-    if check["head_sha"] != sha or check["status"] != "completed":
-        raise Waiting("waiting for database migrations at the tested commit")
-    if check["conclusion"] != "success":
-        raise ValueError("preview database deployment failed")
+    require_migrated(read, repo_api, env["GH_TOKEN"], int(latest["check_run_id"]), sha)
     keys = read(f"{base}/{ref}/api-keys?reveal=true", token)
     result = {"TEST_SUPABASE_URL": f"https://{ref}.supabase.co"}
     for kind in ("publishable", "secret"):

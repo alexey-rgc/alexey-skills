@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 from jsonschema import ValidationError
 
@@ -203,13 +204,25 @@ class PreviewTest(unittest.TestCase):
             "is_default": False,
             "id": "branch",
         }
-        self.check = {"head_sha": SHA, "status": "completed", "conclusion": "success"}
+        self.check = self.check_run("completed", "success", "2026-11-19T10:00:00Z")
+        self.checks = [self.check]
         self.web = {
             "url": "app-b1.vercel.app",
             "target": None,
             "meta": {"githubCommitRef": "dev/work", "githubCommitSha": SHA},
         }
         self.requests = []
+
+    @staticmethod
+    def check_run(status, conclusion, started_at):
+        return {
+            "head_sha": SHA,
+            "name": "Supabase Preview",
+            "app": {"id": 7},
+            "status": status,
+            "conclusion": conclusion,
+            "started_at": started_at,
+        }
 
     def read(self, url, token):
         self.requests.append(url)
@@ -219,6 +232,8 @@ class PreviewTest(unittest.TestCase):
             return [self.branch]
         if "/actions?" in url:
             return [{"branch_id": "branch", "check_run_id": 32, "created_at": "2026-11-19"}]
+        if f"/commits/{SHA}/check-runs?" in url:
+            return {"check_runs": self.checks}
         if "/check-runs/" in url:
             return self.check
         if "/api-keys" in url:
@@ -247,6 +262,47 @@ class PreviewTest(unittest.TestCase):
         with self.assertRaises(preview.Waiting):
             self.resolve()
         self.assertFalse(any("/api-keys" in url for url in self.requests))
+
+    def test_named_check_stuck_but_latest_succeeded(self):
+        # Supabase opens several check runs on one commit and completes only the last.
+        self.check.update(status="in_progress", conclusion=None)
+        self.checks.append(self.check_run("completed", "success", "2026-11-19T10:05:00Z"))
+        result = self.resolve()
+        self.assertEqual(result["TEST_SUPABASE_URL"], "https://" + "r" * 20 + ".supabase.co")
+        self.assertEqual(result["TEST_SUPABASE_PUBLISHABLE_KEY"], "publishable")
+        self.assertEqual(result["TEST_SUPABASE_SECRET_KEY"], "secret")
+
+    def test_latest_check_in_progress_waits(self):
+        self.checks.append(self.check_run("in_progress", None, "2026-11-19T10:05:00Z"))
+        with self.assertRaises(preview.Waiting):
+            self.resolve()
+        self.assertFalse(any("/api-keys" in url for url in self.requests))
+
+    def test_latest_check_failed_refused(self):
+        self.checks.append(self.check_run("completed", "failure", "2026-11-19T10:05:00Z"))
+        with self.assertRaises(ValueError):
+            self.resolve()
+        self.assertFalse(any("/api-keys" in url for url in self.requests))
+
+    def test_latest_check_skipped_waits(self):
+        self.checks.append(self.check_run("completed", "skipped", "2026-11-19T10:05:00Z"))
+        with self.assertRaises(preview.Waiting):
+            self.resolve()
+
+    def test_latest_check_listed_for_same_name_and_app(self):
+        self.resolve()
+        listed = [
+            urlsplit(url)
+            for url in self.requests
+            if urlsplit(url).path.endswith(f"/commits/{SHA}/check-runs")
+        ]
+        self.assertEqual(len(listed), 1)
+        self.assertEqual(listed[0].netloc, "api.github.com")
+        self.assertEqual(listed[0].path, f"/repos/org/repo/commits/{SHA}/check-runs")
+        self.assertEqual(
+            parse_qs(listed[0].query),
+            {"filter": ["latest"], "check_name": ["Supabase Preview"], "app_id": ["7"]},
+        )
 
     def test_default_database_refused(self):
         self.branch["is_default"] = True
