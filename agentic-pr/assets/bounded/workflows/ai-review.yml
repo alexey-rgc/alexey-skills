@@ -1,0 +1,108 @@
+name: AI review
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: Open PR number to review against main
+        type: number
+        required: true
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: write
+
+concurrency:
+  group: ai-review-${{ github.event.pull_request.number || inputs.pr }}
+  cancel-in-progress: true
+
+jobs:
+  ai-review:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'pull_request_target' && !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type == 'User' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+    runs-on: ubuntu-latest
+    environment: ai-review
+    timeout-minutes: 45
+    env:
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      # The head of main, for both events: an event's own base can be older.
+      BASE_SHA: ${{ github.sha }}
+      PR: ${{ github.event.pull_request.number || inputs.pr }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Verify manual review target
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er '
+            select(.state=="open" and .draft==false and .base.ref=="main" and
+              .head.repo.full_name==env.GITHUB_REPOSITORY and
+              .user.type=="User" and (.author_association | IN("OWNER","MEMBER","COLLABORATOR"))) |
+            "HEAD_SHA=\(.head.sha)"' >> "$GITHUB_ENV"
+      - name: Mark the PR head pending
+        id: pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f context=ai-review \
+            -f state=pending -f target_url="$RUN_URL" --silent
+      # The working tree, rules and controller always come from main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # The merge is computed here: GitHub's own can still point at an older main.
+      - name: Fetch merge objects only, never check out or execute PR content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR/head"
+          [[ "$(git rev-parse FETCH_HEAD)" == "$HEAD_SHA" ]]
+          tree=$(git merge-tree --write-tree "$BASE_SHA" "$HEAD_SHA")
+          merge=$(git -c user.name=review -c user.email=review@localhost commit-tree \
+            "$tree" -p "$BASE_SHA" -p "$HEAD_SHA" -m "Local review snapshot")
+          echo "MERGE_SHA=$merge" >> "$GITHUB_ENV"
+      # After a push, only what changed since the last complete review is reviewed. A review
+      # started by hand covers everything.
+      - name: Find the last complete review
+        if: github.event_name == 'pull_request_target'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ai-review/previous.mjs
+      - name: Review with Opus
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: node .github/ai-review/run.mjs
+      - name: Publish result on the reviewed head
+        if: always() && !cancelled() && steps.pending.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVIEW_OK: ${{ job.status == 'success' }}
+        run: |
+          state=error
+          title='incomplete · review did not finish'
+          report="$RUNNER_TEMP/review.json"
+          if [[ "$REVIEW_OK" == true && -s "$report" ]]; then
+            title=$(jq -r '.title[:140]' "$report")
+            case $(jq -r .verdict "$report") in
+              pass) state=success ;;
+              fail) state=failure ;;
+            esac
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f context=ai-review \
+            -f state="$state" -f description="$title" -f target_url="$RUN_URL" --silent
+          if [[ -s "$report" ]]; then
+            node .github/ai-review/comments.mjs
+          fi
+          [[ "$state" == success ]]

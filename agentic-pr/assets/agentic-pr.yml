@@ -1,0 +1,150 @@
+name: Agentic PR
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    # The base branches the maintainer agreed. Without this line every pull request is reviewed.
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  ai-review:
+    # MEMBER applies only to organisation repositories; a personal repository's other writers
+    # are COLLABORATOR.
+    if: >-
+      !github.event.pull_request.draft &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.type == 'User' &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: agentic-pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    env:
+      BASE: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Optional RGC integration. Remove both steps for the standalone review.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Assess the merge with the base branch checker
+        id: rgc
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d)
+          for file in check.mjs standard.json; do
+            git show "$BASE:vendor/rgc-engineering/v0.11.0/$file" > "$dir/$file"
+          done
+          node "$dir/check.mjs" check --project . --as-of "$(date -u +%F)" --out "$dir/report"
+          test -s "$dir/report/report.md"
+          report=$(mktemp "$GITHUB_WORKSPACE/rgc-report-XXXXXXXX")
+          cp "$dir/report/report.md" "$report"
+          echo "report=${report##*/}" >> "$GITHUB_OUTPUT"
+      - name: Load approved instructions
+        id: policy
+        run: |
+          set -euo pipefail
+          delimiter=$(openssl rand -hex 24)
+          echo "text<<$delimiter" >> "$GITHUB_OUTPUT"
+          for file in prompt.md instructions.md; do
+            git show "$BASE:.github/agentic-pr/$file" >> "$GITHUB_OUTPUT"
+            echo >> "$GITHUB_OUTPUT"
+          done
+          echo "$delimiter" >> "$GITHUB_OUTPUT"
+      - name: Review
+        id: review
+        env:
+          CLAUDE_CODE_MAX_OUTPUT_TOKENS: "16384"
+        uses: anthropics/claude-code-action@d305b0f28abc435c6c13fb5a49abec683fbfc74f # v1.0.296
+        with:
+          # Whichever secret is set is used; set only one (setup §2).
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # Post each inline comment during the session, so a comment GitHub refuses comes
+          # back to the reviewer. The default holds comments until the session ends and only
+          # logs one that fails, leaving the job green.
+          classify_inline_comments: "false"
+          prompt: |
+            PR #${{ github.event.pull_request.number }} in ${{ github.repository }}
+            BASE ${{ env.BASE }} MERGE ${{ github.sha }} HEAD_OF_PR ${{ github.event.pull_request.head.sha }}
+            Read the RGC report with Read: ${{ steps.rgc.outputs.report }}
+            ${{ steps.policy.outputs.text }}
+          # dontAsk refuses every tool not on the allowed list. Without it the action runs
+          # Claude in auto mode, where a classifier, not this list, decides other commands.
+          # --max-budget-usd is the dollar cap per run; the turn and time limits are not one.
+          # The model is the latest Opus; move it to the next Opus when one is released.
+          claude_args: |
+            --model claude-opus-5-5
+            --max-turns 60
+            --max-budget-usd 12
+            --permission-mode dontAsk
+            --allowedTools "Read,Grep,Glob,mcp__github_inline_comment__create_inline_comment,Bash(git diff:*),Bash(git show:*),Bash(git log:*),Bash(git grep:*),Bash(git ls-tree:*)"
+            --disallowedTools "Edit,Write,NotebookEdit,Bash(git push:*)"
+            --json-schema '{"type":"object","additionalProperties":false,"required":["verdict","summary","findings"],"properties":{"verdict":{"type":"string","enum":["pass","fail","incomplete"]},"summary":{"type":"string"},"findings":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["severity","file","line","rule","message"],"properties":{"severity":{"type":"string","enum":["blocker","major","minor"]},"file":{"type":"string"},"line":{"type":"integer"},"rule":{"type":"string"},"message":{"type":"string"}}}}}}'
+      # The action keeps Claude's own error out of the log. When the review ends without a
+      # verdict (a refused credential, the budget cap, a usage limit, an outage), print that
+      # reason. stop-commands keeps any text in it from acting as a workflow command.
+      - name: Why the review failed
+        if: failure() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          marker="$(openssl rand -hex 16)"
+          echo "::stop-commands::$marker"
+          jq -r '[.[] | select(.type == "result")] | last
+            | if . == null then "No result recorded."
+              else [.subtype, .result, ((.errors // []) | join("; "))]
+                | map(select(. != null and . != "")) | join(": ") end' "$EXECUTION_FILE" | head -c 2000
+          echo
+          echo "::$marker::"
+      - name: Publish PR summary
+        if: steps.review.outputs.structured_output != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR: ${{ github.event.pull_request.number }}
+          REVIEW: ${{ steps.review.outputs.structured_output }}
+        run: |
+          set -euo pipefail
+          jq -e --arg sha "$HEAD_SHA" '
+            select(.summary | type == "string" and length > 0) |
+            {commit_id:$sha, event:"COMMENT", body:("## AI review\n\n<p>" +
+              (.summary | .[0:9000] | @html | gsub("@"; "&#64;") | gsub("[\r\n]"; "<br>")) + "</p>")}
+          ' <<<"$REVIEW" | gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/reviews" --input - --silent
+      - name: Check verdict
+        if: always() && !cancelled()
+        env:
+          REVIEW: ${{ steps.review.outputs.structured_output }}
+          STATUS: ${{ steps.review.outcome }}
+        run: |
+          set -euo pipefail
+          if jq -e '.verdict == "incomplete"' <<<"$REVIEW" >/dev/null 2>&1; then
+            jq -r '.summary' <<<"$REVIEW" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Review incomplete. See the job summary."
+            exit 1
+          fi
+          if [[ "$STATUS" != success ]] || ! jq -e '
+            (.summary | type == "string" and length > 0) and (.findings | type == "array") and
+            (all(.findings[]; (.severity == "blocker" or .severity == "major" or .severity == "minor"))) and
+            (.verdict == (if any(.findings[]; .severity == "blocker") then "fail" else "pass" end))
+          ' <<<"$REVIEW" >/dev/null; then
+            echo "::error::Review incomplete or inconsistent. Inspect the first failed step."
+            exit 1
+          fi
+          jq -r '"## AI review — " + .verdict, .summary,
+            (.findings[] | "- **\(.severity)** `\(.file):\(.line)` (\(.rule)) \(.message)")' \
+            <<<"$REVIEW" >> "$GITHUB_STEP_SUMMARY"
+          if ! jq -e '.verdict == "pass"' <<<"$REVIEW" >/dev/null; then
+            echo "::error::Blocker found. See the job summary."
+            exit 1
+          fi
