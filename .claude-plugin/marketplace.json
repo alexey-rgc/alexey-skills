@@ -8,7 +8,7 @@
     {
       "name": "mlops",
       "source": "./mlops",
-      "description": "MLOps skills for architecture, stack and release workflows, frontend, testing, functional coding and model evaluation."
+      "description": "MLOps skills for full-repository and PR reviews, architecture, stack and release workflows, frontend, testing, functional coding and model evaluation."
     }
   ]
 }
