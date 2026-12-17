@@ -46,7 +46,8 @@ reviews eligible same-repository PRs to the default branch after the workflow la
 A missing review, blocker or incomplete coverage warrants investigation. A non-green
 status blocks merging only if the repository requires it.
 
-Give these steps with the actual repository name.
+Give these steps with the actual repository name. To pay with Ultra's credit, the section below
+comes first.
 
 1. In Claude Console create a dedicated workspace with a monthly spend limit agreed by
    the owner. Create an API key scoped to it. If the Console asks where the key will be used,
@@ -62,6 +63,33 @@ Give these steps with the actual repository name.
 3. After owner rollout, verify on a small approved PR. Check head status, PR summary,
    inline comments and the job summary. Only retire old credentials after
    successful cutover and confirming no other job uses them.
+
+## Pay with Ultra's monthly credit
+
+Ultra includes $200 of API credits a month (Max: $100), separate from the plan's usage limits.
+They pay for direct API calls, which is what this reviewer makes. They do not pay for the Claude
+Code reviewer, whose GitHub Action Anthropic excludes. The plan's owner does this once:
+
+1. On claude.ai open **Settings → Billing → API credits** and choose **Link organization**. A new
+   subscriber can do this after seven days on the plan.
+2. Pick the Console organization that should receive the credits, or create one. Choose with care:
+   a plan links to one organization, an organization takes credits from one plan, and only
+   Anthropic support can change the link.
+3. Accept the terms. No payment card is needed.
+4. In the Console switch to that organization, then follow the steps under
+   [Hand over](#hand-over). A key from any other organization does not use the credit.
+
+Good to know:
+
+- The credit refreshes each billing cycle and does not roll over. It is spent before purchased credits.
+- It belongs to the whole organization: anything else using its keys draws on the same $200.
+- When it runs out and the organization has no purchased credits, requests stop and reviews end
+  incomplete until the next cycle. They never fall back to the Claude plan. Buying credits or
+  turning on auto-reload in the Console keeps reviews running, at extra cost.
+- At the $12 cap, $200 covers at least 16 runs a month. Each push to a ready PR is a run.
+
+Source: [Monthly API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans),
+read 2026-12-17.
 
 ## How it reviews
 

@@ -10,19 +10,21 @@ The example skips drafts, forks, bots and authors outside the listed association
 
 ## 2. Connect Claude
 
-Send repository content to Anthropic only with approval. The workflow carries both credential inputs and uses whichever secret exists, so set only one. Both recipes need the GitHub CLI signed in (`gh auth status`). Give the maintainer the recipe with the real `OWNER/REPO`.
+Send repository content to Anthropic only with approval. The workflow carries both credential inputs, so set only one secret. Both recipes need the GitHub CLI signed in (`gh auth status`). Give the maintainer the recipe with the real `OWNER/REPO`.
 
-**A. API key, billed in the Claude Console.** Separate from any chat subscription; suits a team account.
+**A. OAuth token from a Claude subscription.** Needs a Pro, Max, Ultra, Team or Enterprise plan. Reviews spend the plan's regular usage limits, the same ones its owner's own Claude and Claude Code use, so heavy review days leave less for both. No API bill, and no API credits used.
+
+1. Run `claude setup-token`, sign in in the browser with the account that should pay and copy the token it prints. It lasts a year; note when to renew it.
+2. Run `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO` and paste the token at the hidden prompt.
+3. Run `gh secret list --repo OWNER/REPO` and check that `CLAUDE_CODE_OAUTH_TOKEN` is listed and `ANTHROPIC_API_KEY` is not.
+
+The token belongs to the person who made it. For one secret shared across repositories Anthropic recommends an API key instead.
+
+**B. API key, billed in the Claude Console.** Separate from any chat subscription; suits a team account. This reviewer spends purchased API credits only: Ultra's $200 a month does not cover runs of Anthropic's GitHub Action ([API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)). To use that credit, install the [bounded API reviewer](bounded.md#pay-with-ultras-monthly-credit) instead.
 
 1. Open https://platform.claude.com/settings/keys, pick the billed workspace, create a key for this repository only and set a monthly spend limit.
 2. Run `gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO` and paste the key at the hidden prompt.
-3. Run `gh secret list --repo OWNER/REPO` and check that `ANTHROPIC_API_KEY` is listed.
-
-**B. Token from a Claude subscription.** Reviews use that plan's limits, shared with its owner.
-
-1. Run `claude setup-token`, sign in in the browser and copy the token it prints. It lasts a year.
-2. Run `gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo OWNER/REPO` and paste the token at the hidden prompt.
-3. Run `gh secret list --repo OWNER/REPO` and check that `CLAUDE_CODE_OAUTH_TOKEN` is listed.
+3. Run `gh secret list --repo OWNER/REPO` and check that `ANTHROPIC_API_KEY` is listed and `CLAUDE_CODE_OAUTH_TOKEN` is not.
 
 Never put a key or token in chat, a shell argument, a file or a log. The dollar cap works with either, because Claude Code prices a run at API rates. With a protected environment, set the secret there instead: `gh secret set NAME --env pr-review --repo OWNER/REPO`.
 

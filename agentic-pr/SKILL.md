@@ -17,6 +17,18 @@ Start in the target repository and read [setup](references/setup.md) and the [te
 
 ## Choose one reviewer
 
+How the reviews are paid for decides the reviewer. If the maintainer has not said, ask this one
+question before writing any file:
+
+| Paid by | Reviewer | Secret | Recipe |
+| --- | --- | --- | --- |
+| The usage limits of a Claude plan (OAuth token) | Claude Code | `CLAUDE_CODE_OAUTH_TOKEN` | [setup §2 A](references/setup.md#2-connect-claude) |
+| Ultra's $200 of monthly API credits (API key) | Bounded API | `ANTHROPIC_API_KEY` | [bounded](references/bounded.md#pay-with-ultras-monthly-credit) |
+| Purchased API credits (API key) | Bounded API, or Claude Code for the RGC checker | `ANTHROPIC_API_KEY` | [bounded](references/bounded.md#hand-over) or [setup §2 B](references/setup.md#2-connect-claude) |
+
+Never pair the monthly credit with the Claude Code reviewer: Anthropic does not let the credit
+pay for runs of its GitHub Action, even with an API key from the linked organization.
+
 Preserve an existing installation's authentication and required checks. For a new standalone
 API installation, use [bounded review](references/bounded.md) and follow its setup and
 handover instead of the Claude Code steps below. Use that path for explicitly requested
@@ -54,7 +66,7 @@ Short, in this order. If another agent started you, return the message word for 
    - Free plan: the review advises but cannot block a merge.
 2. **What you set up:** the files; Opus 5.5, 60 turns, 30 minutes and a 12 USD budget per run with 16,384 output tokens per request; reviews on pull requests into the default branch, "let me know if you want other branches".
 3. **Gaps, in one paragraph:** rules the runner cannot see or whose source is missing, rules you noticed that no test enforces, stale docs. Missing CI is already a warning; leave it out. End by offering to patch them yourself.
-4. **Connect Claude, step by step:** the two recipes in [setup §2](references/setup.md#2-connect-claude) with the real `OWNER/REPO`. Say that everyone with write access, by name, can read the secret through a pull request that edits the workflow. Never ask for the value.
+4. **Connect Claude, step by step:** the recipe in [setup §2](references/setup.md#2-connect-claude) for the way of paying they chose, with the real `OWNER/REPO`. Say that everyone with write access, by name, can read the secret through a pull request that edits the workflow. Never ask for the value.
 5. **RGC engineering:** with `rgc-engineering.yaml`, say the RGC checks are included. Without it, say the review runs without them for now and offer two ways to make the file: you run `/rgc-engineering:decision-helper` now, or it runs in a new conversation (a separate session or a subagent) while this setup goes on. Once the file is committed, you vendor the checker and add the RGC steps.
 6. **Next:** how the files reach the default branch ([setup §4](references/setup.md#4-roll-out)), then a small pull request to see the first review. Say that the review starts working only once the files are there. From then on, open pull requests as drafts and mark them ready when the checks pass: that, and each push after it, starts a paid review. Comments appear under `github-actions[bot]`.
 
