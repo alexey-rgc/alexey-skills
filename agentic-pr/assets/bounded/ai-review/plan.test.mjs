@@ -57,8 +57,15 @@ test('a CLI result is an answer, a spent or refused plan, or one failed conversa
   assert.deepEqual(failure(said('Invalid API key · Please run /login')), auth)
   assert.deepEqual(failure('', 'OAuth token has expired'), auth)
   // The plan still works after a conversation that ran too long or answered off the schema.
+  // One that ran out of turns says so, for the client to ask it again elsewhere.
   assert.deepEqual(failure(result({ subtype: 'error_max_turns', is_error: true })), [
     'Claude plan: max turns',
+    'turns',
+    undefined,
+    null,
+  ])
+  assert.deepEqual(failure(result({ subtype: 'error_max_budget_usd', is_error: true })), [
+    'Claude plan: max budget usd',
     undefined,
     undefined,
     null,
@@ -202,7 +209,10 @@ test("the run's own spending limit and a failed conversation never change the cr
 
   // A conversation that hangs or answers badly fails alone. One that did not say what it
   // used keeps its reservation; one that did is settled to it.
-  const failing = [Error('Claude plan: no answer in time'), Object.assign(Error('Claude plan: max turns'), { usage })]
+  const failing = [
+    Error('Claude plan: no answer in time'),
+    Object.assign(Error('Claude plan: the reply did not match the schema'), { usage }),
+  ]
   const flaky = reviewer({
     budgetUSD: 20,
     credentials: ['plan', 'api'],
@@ -214,10 +224,62 @@ test("the run's own spending limit and a failed conversation never change the cr
   await assert.rejects(flaky.converse(conversation(), dialogue), { message: 'Claude plan: no answer in time' })
   const held = flaky.metrics().reservedUSD
   assert.ok(held > config.plan.conversationUSD)
-  await assert.rejects(flaky.converse(conversation(), dialogue), { message: 'Claude plan: max turns' })
+  await assert.rejects(flaky.converse(conversation(), dialogue), {
+    message: 'Claude plan: the reply did not match the schema',
+  })
   const after = flaky.metrics()
   assert.deepEqual([after.switched, after.exhausted, after.planUSD], [[], false, 0.42])
   assert.ok(Math.abs(after.reservedUSD - held - 0.42) < 1e-9)
+})
+
+test('a plan conversation that runs out of turns is asked again on the API key, and the plan stays', async () => {
+  const tooLong = () => Object.assign(Error('Claude plan: max turns'), { reason: 'turns', usage })
+  const lines = []
+  let asked = 0
+  let sent = 0
+  const send = async () => {
+    sent++
+    return reply({ checked: [2] })
+  }
+  // The first conversation outgrows the plan; the second fits.
+  const session = async () => {
+    if (asked++ === 0) throw tooLong()
+    return { value: { checked: [3] }, usage, lookups: [] }
+  }
+  const client = reviewer({
+    budgetUSD: 20,
+    send,
+    credentials: ['plan', 'api'],
+    session,
+    log: (line) => lines.push(line),
+  })
+  assert.deepEqual(await client.converse(conversation(), dialogue), { checked: [2] })
+  assert.deepEqual(lines, ['Claude plan: max turns. Asking this one again on the API key'])
+  // What the plan used before it stopped still counts, and the plan was not left.
+  const first = client.metrics()
+  assert.deepEqual([first.switched, first.exhausted, first.planUSD, sent], [[], false, 0.42, 1])
+  assert.ok(first.reportedUSD > first.planUSD)
+  assert.deepEqual(await client.converse(conversation(), dialogue), { checked: [3] })
+  assert.deepEqual([asked, sent, client.metrics().switched], [2, 1, []])
+
+  // With no other credential the conversation fails alone, as before.
+  const alone = reviewer({ budgetUSD: 20, credentials: ['plan'], session: async () => Promise.reject(tooLong()) })
+  await assert.rejects(alone.converse(conversation(), dialogue), { message: 'Claude plan: max turns' })
+  assert.deepEqual([alone.metrics().switched, alone.metrics().exhausted], [[], false])
+
+  // The API key refused during the second try is left for the run, and the plan is not: the
+  // conversation fails for its length, not for a missing credential.
+  const refusing = reviewer({
+    budgetUSD: 20,
+    credentials: ['plan', 'api'],
+    session: async () => Promise.reject(tooLong()),
+    send: async () => Promise.reject(refused('Anthropic: the API key was refused', 'auth')),
+  })
+  await assert.rejects(refusing.converse(conversation(), dialogue), { message: 'Claude plan: max turns' })
+  assert.deepEqual(
+    [refusing.metrics().switched, refusing.metrics().exhausted],
+    [['Anthropic: the API key was refused'], false],
+  )
 })
 
 test('the plan runs a few conversations at once, not all of them', async () => {

@@ -319,8 +319,9 @@ export function reviewer({
   }
 
   function retire(credential, message) {
-    if (live[0] !== credential) return
-    live.shift()
+    const at = live.indexOf(credential)
+    if (at < 0) return
+    live.splice(at, 1)
     retired.push(message)
     log(`${message}. ${live.length ? `Continuing on the ${live[0].label}` : 'No credential is left'}`)
   }
@@ -330,20 +331,34 @@ export function reviewer({
     if (c.dialogue) return c.dialogue(turn(c), conversation)
     return dialogue((request) => asked(c, request), conversation)
   }
+  // The first credential in use that a conversation has not outgrown.
+  const first = (outgrown) => live.find((c) => !outgrown.has(c))
+  /** What a failed try means: the credential itself failed and is left, or this conversation
+   * ran out of turns on it. Any other failure is the conversation's own, and is thrown. */
+  function failed(c, error, outgrown) {
+    if (switchable.has(error.reason)) return retire(c, error.message)
+    if (error.reason !== 'turns') throw error
+    outgrown.set(c, error)
+    const next = first(outgrown)
+    if (next) log(`${error.message}. Asking this one again on the ${next.label}`)
+  }
   /** One conversation on the first credential still in use. When the credential itself fails,
    * it is left out for the rest of the run and the conversation starts again on the next one.
-   * The run's own spending limit never switches: it stops. */
+   * A conversation that ran out of turns is asked again on the next credential too, but the
+   * credential it outgrew stays in use for the others. The run's own spending limit never
+   * switches: it stops. */
   async function converse(conversation, dialogue) {
-    for (;;) {
-      const [c] = live
-      if (!c) stop(retired.join('; '), 'credentials')
+    // The credentials this conversation outgrew, each with the error that said so.
+    const outgrown = new Map()
+    for (let c = first(outgrown); c; c = first(outgrown)) {
       try {
         return await through(c, conversation, dialogue)
       } catch (error) {
-        if (!switchable.has(error.reason)) throw error
-        retire(c, error.message)
+        failed(c, error, outgrown)
       }
     }
+    for (const error of outgrown.values()) throw error
+    return stop(retired.join('; '), 'credentials')
   }
 
   /** One request on a credential. The first call of a kind writes the cache there. The others

@@ -240,6 +240,7 @@ the two lists differ.
 | --- | --- |
 | No credit, a usage or spend limit, a refused key or token, a model the key may not use | Leaves that credential for the rest of the run and starts the conversation again on the next. Finished work is kept, and the summary names the reason |
 | A short rate limit or an overloaded provider | Waits and retries, four times, then as above |
+| One Claude plan conversation that runs out of its turns | Asks that conversation again on the next credential. The plan stays in use for the others. With no other credential, that piece of work fails alone |
 | The run's own limit | Stops and saves. It never changes the credential |
 | No credential left | Stops, posts what it has, and names the `@codex review` comment for a repository connected to Codex |
 

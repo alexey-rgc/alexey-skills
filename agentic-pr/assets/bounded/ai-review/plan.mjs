@@ -20,6 +20,9 @@ export function hoursToReset(now, weeklyReset) {
   return (((at - here) % week) + week) % week
 }
 
+// A conversation that ran out of turns says so: the API path can ask it again, since its last
+// round tells the model to answer.
+const ended = { error_max_turns: { reason: 'turns' } }
 const refusal = (message, reason) => Object.assign(Error(`Claude plan: ${message}`), { stop: true, reason })
 const integer = (value) => (Number.isSafeInteger(value) && value >= 0 ? value : 0)
 
@@ -70,7 +73,7 @@ export function outcome(stdout, stderr = '') {
     fail(refusal('the token was refused', 'auth'))
   // The conversation ran and ended badly: the plan still works, so only this piece of work fails.
   if (result?.subtype?.startsWith('error_max_'))
-    fail(Error(`Claude plan: ${result.subtype.slice(6).replaceAll('_', ' ')}`))
+    fail(Object.assign(Error(`Claude plan: ${result.subtype.slice(6).replaceAll('_', ' ')}`), ended[result.subtype]))
   const line = said.trim().split('\n')[0].slice(0, 160)
   return fail(refusal(line || 'the CLI gave no result', 'provider'))
 }
