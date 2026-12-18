@@ -9,13 +9,13 @@ permissions: {}
 
 jobs:
   ai-review:
-    # MEMBER applies only to organisation repositories; a personal repository's other writers
-    # are COLLABORATOR.
+    # A person's pull request from a branch of this repository: only someone with write access
+    # can create that branch. The author's association is not asked: GitHub's answer depends on
+    # who reads it, and a member with a private membership was refused.
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.type == 'User' &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+      github.event.pull_request.user.type == 'User'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

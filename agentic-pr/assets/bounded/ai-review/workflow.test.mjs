@@ -24,12 +24,27 @@ test('only a named person starts the paid review, for every event and only when 
   // holds GitHub logins; as shipped it holds a placeholder nobody can be.
   assert.match(
     condition,
-    /^ {4}if: >-\n {6}contains\(fromJSON\('\["[\w-]+"(?:,"[\w-]+")*\]'\), github\.triggering_actor\) &&\n {6}github\.ref == format\('refs\/heads\/\{0}', github\.event\.repository\.default_branch\) && \(\n[\s\S]*\)\)\)\n$/,
+    /^ {4}if: >-\n {6}contains\(fromJSON\('\["[\w-]+"(?:,"[\w-]+")*\]'\), github\.triggering_actor\) &&\n {6}github\.ref == format\('refs\/heads\/\{0}', github\.event\.repository\.default_branch\) && \(\n[\s\S]*\)\)\n$/,
   )
   assert.match(condition, /workflow_dispatch/)
   assert.match(condition, /!github.event.pull_request.draft/)
   assert.match(paid, /\.draft==false/)
   assert.match(paid, /actions: read/)
+})
+
+test('a pull request by any person is reviewed when its branch is in this repository', () => {
+  const condition = paid.slice(paid.indexOf('    if: >-'), paid.indexOf('    runs-on:'))
+  const step = paid.slice(
+    paid.indexOf('- name: Read the pull request'),
+    paid.indexOf('- name: Mark the PR head pending'),
+  )
+  assert.match(condition, /pull_request\.head\.repo\.full_name == github\.repository &&/)
+  assert.match(condition, /pull_request\.user\.type == 'User'\)\)\n$/)
+  assert.match(step, /\.head\.repo\.full_name==env\.GITHUB_REPOSITORY and/)
+  assert.match(step, /\.user\.type=="User"\) \|/)
+  // A rule on the author's association refused a member with write access through a team and
+  // a private membership: GitHub's answer depends on who reads it.
+  assert.doesNotMatch(workflow, /author_association/)
 })
 
 test('a manual fresh run bypasses restore and each paid attempt saves progress before publication', () => {

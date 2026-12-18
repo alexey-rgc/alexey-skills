@@ -47,15 +47,18 @@ jobs:
     # to a ready one, or by hand. Write their GitHub logins in the list: until then no review
     # starts. A rerun counts as whoever asked for it. This file is read from the default branch,
     # so a pull request cannot add a name. The job runs from the default branch only: were GitHub
-    # ever to run it from a pull request's base branch, it would be skipped, not trusted.
+    # ever to run it from a pull request's base branch, it would be skipped, not trusted. Whose
+    # pull request it is does not matter, once a person opened it from a branch of this
+    # repository: only someone with write access can create that branch, and the named person's
+    # start is the approval. The author's association is not asked: GitHub's answer depends on
+    # who reads it, and a member with a private membership was refused.
     if: >-
       contains(fromJSON('["REPLACE_WITH_GITHUB_LOGIN"]'), github.triggering_actor) &&
       github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_target' && !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.user.type == 'User' &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
+      github.event.pull_request.user.type == 'User'))
     runs-on: ubuntu-latest
     environment: ai-review
     timeout-minutes: 45
@@ -74,7 +77,7 @@ jobs:
               .head.repo.full_name==env.GITHUB_REPOSITORY and
               .base.repo.full_name==env.GITHUB_REPOSITORY and
               (.base.ref | test($name)) and (.head.ref | test($name)) and
-              .user.type=="User" and (.author_association | IN("OWNER","MEMBER","COLLABORATOR"))) |
+              .user.type=="User") |
             "HEAD_SHA=\(if (env.EVENT_HEAD // "") == "" then .head.sha else env.EVENT_HEAD end)",
             "BASE_REF=\(.base.ref)",
             "HEAD_REF=\(.head.ref)",
