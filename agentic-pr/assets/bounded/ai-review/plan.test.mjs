@@ -407,3 +407,35 @@ test('the lookup server refuses other tools, ignores notifications and stops aft
   assert.equal(logged.length, 228)
   assert.deepEqual(JSON.parse(logged[0]), { name: 'search', input: { pattern: 'value', paths: '.' } })
 })
+
+test('the lookup server reads a file as it was in the base, and logs that it did', (t) => {
+  const { temp, merge, gitDir } = sandbox(t)
+  const log = join(temp, 'lookups.jsonl')
+  const git = (...args) =>
+    execFileSync('git', ['--git-dir', gitDir, '-c', 'user.name=t', '-c', 'user.email=t@localhost', ...args], {
+      encoding: 'utf8',
+    }).trim()
+  // The same files as the base, then a merge that drops them: only the base still holds a.py.
+  const empty = git('hash-object', '-t', 'tree', '-w', '/dev/null')
+  const head = git('commit-tree', empty, '-p', merge, '-m', 'head')
+  const snapshot = git('commit-tree', empty, '-p', merge, '-p', head, '-m', 'snapshot')
+  const ask = (id, extra) => {
+    const params = { name: 'read_file', arguments: { path: 'a.py', first: 1, last: 1, ...extra } }
+    return JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params })
+  }
+  const served = spawnSync(process.execPath, [join(import.meta.dirname, 'lookups.mjs')], {
+    env: { PATH: process.env.PATH, MERGE_SHA: snapshot, GIT_DIR: gitDir, LOOKUP_LOG: log },
+    encoding: 'utf8',
+    input: [ask(1, { version: 'base' }), ask(2, { version: 'merged' }), ask(3, { version: 'HEAD' })].join('\n'),
+  })
+  const texts = served.stdout
+    .trim()
+    .split('\n')
+    .map((line) => JSON.parse(line).result.content[0].text)
+  assert.deepEqual(texts, ['1\tvalue = 1', 'Not found or not readable.', 'Not found or not readable.'])
+  const logged = readFileSync(log, 'utf8').trim().split('\n')
+  assert.deepEqual(
+    logged.map((line) => JSON.parse(line).input.version),
+    ['base', undefined, undefined],
+  )
+})

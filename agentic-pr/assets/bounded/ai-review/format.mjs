@@ -55,11 +55,32 @@ function ending(report) {
   return rows
 }
 
+/** Settled, and not by text that was already in the base: the pull request's own ruling or
+ * open item did it, or the check did not say. */
+const settledHere = (f) => f.verdict === 'settled' && f.settledBy?.source !== 'base'
+
+/** What the pull request settled itself, for the owner to see and disagree with. */
+function ownRulings(findings) {
+  if (!findings.length) return []
+  const items = findings.map(({ path, line, rule, problem, settledBy }) => {
+    const { document, quote } = settledBy ?? {}
+    const by = document ? `\`${escapeHtml(document)}\`` : 'a document the check did not name'
+    return `- \`${escapeHtml(path)}:${line}\` · ${escapeHtml(rule)}: ${escapeHtml(problem)}\n  **Settled by** ${by}: "${escapeHtml(quote || 'no text quoted')}"`
+  })
+  return [
+    "### Settled by this pull request's own text",
+    'A ruling, divergence or open item settled these, and the check did not say that the base branch already has it. They do not count as blockers or majors. If you disagree with the text, the finding stands.',
+    items.join('\n'),
+  ]
+}
+
 export function summary(report, unanchored) {
-  const dropped = report.findings.filter((f) => ['wrong', 'settled', 'duplicate'].includes(f.verdict)).length
+  const own = report.findings.filter(settledHere)
+  const dropped =
+    report.findings.filter((f) => ['wrong', 'settled', 'duplicate'].includes(f.verdict)).length - own.length
   const rows = [
     `## AI review · ${report.title}`,
-    `Commit \`${report.head}\`, ${report.scope}. ${count(report.findings.length, 'finding')} raised, ${dropped} dropped after a check against the repository.`,
+    `Commit \`${report.head}\`, ${report.scope}. ${count(report.findings.length, 'finding')} raised, ${dropped} dropped after a check against the repository${own.length ? `, ${own.length} settled by this pull request's own text` : ''}.`,
   ]
   if (report.reused) {
     const { batch, partial, whole, verify } = report.reused
@@ -79,15 +100,17 @@ export function summary(report, unanchored) {
   }
   if (report.missing.length) rows.push(`**Not reviewed:** ${escapeHtml(report.missing.slice(0, 30).join(', '))}`)
   if (report.errors.length) rows.push(`**Errors:** ${escapeHtml([...new Set(report.errors)].join(', '))}`)
-  for (const f of unanchored) rows.push(`\`${f.path}:${f.line}\`\n\n${detail(f)}`)
+  for (const f of unanchored) rows.push(`\`${escapeHtml(f.path)}:${f.line}\`\n\n${detail(f)}`)
+  rows.push(...ownRulings(own))
   rows.push(`[Every finding and why it was kept or dropped](${report.url})`)
   return rows.join('\n\n')
 }
 
 /** What the next review of the pull request needs, hidden in the posted one. */
-const marker = /<!-- ai-review (\S+) -->/
+const marker = /<!-- ai-review (\S+) -->/g
 export const record = (state) => `<!-- ai-review ${Buffer.from(JSON.stringify(state)).toString('base64')} -->`
+/** The reviewer writes its record last: an earlier marker is text from the pull request. */
 export function readRecord(body) {
-  const found = body?.match(marker)
+  const found = [...(body ?? '').matchAll(marker)].at(-1)
   return found ? JSON.parse(Buffer.from(found[1], 'base64').toString()) : null
 }

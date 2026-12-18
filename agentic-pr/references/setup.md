@@ -26,7 +26,7 @@ The token belongs to the person who made it. For one secret shared across reposi
 2. Run `gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO` and paste the key at the hidden prompt.
 3. Run `gh secret list --repo OWNER/REPO` and check that `ANTHROPIC_API_KEY` is listed and `CLAUDE_CODE_OAUTH_TOKEN` is not.
 
-Never put a key or token in chat, a shell argument, a file or a log. The dollar cap works with either, because Claude Code prices a run at API rates. With a protected environment, set the secret there instead: `gh secret set NAME --env pr-review --repo OWNER/REPO`.
+Never put a key or token in chat, a shell argument, a file or a log. The dollar cap works with either, because Claude Code prices a run at API rates. With a protected environment, set the secret there instead: `gh secret set NAME --env pr-review --repo OWNER/REPO`, and delete any repository secret of the same name, which every workflow on every branch can read. The environment restricts nothing until its deployment branches are limited to the default branch, and GitHub creates a missing environment without rules the first time a job names it.
 
 Actions must be on in **Settings → Actions → General** and, under an organisation policy, the pinned checkout, setup-node and Anthropic actions allowed. The job uses the automatic `github.token` with `contents: read` and `pull-requests: write`; comments appear as `github-actions[bot]`. No personal GitHub token, Claude GitHub App or permission to approve PRs is needed. Keep deployment and database secrets out of this job.
 

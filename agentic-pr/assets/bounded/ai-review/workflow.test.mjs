@@ -114,3 +114,16 @@ test('every configured credential reaches the review step, and no other step', (
   const elsewhere = workflow.replace(step, '').match(/secrets\.\w+[^}]*/g)
   assert.deepEqual(elsewhere, ["secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN_2 != '' "])
 })
+
+test('every action in the workflows of the reviewer is pinned by commit', () => {
+  // Only the reviewer's own two files: a project's other workflows are its own to pin.
+  const uses = ['ai-review', 'ai-review-size'].flatMap((name) =>
+    [...read(name).matchAll(/^ *(?:- +)?uses: *(\S+)/gm)].map(([, action]) => `${name} ${action}`),
+  )
+  const external = uses.filter((use) => !use.includes(' ./'))
+  assert.ok(external.length > 0)
+  assert.deepEqual(
+    external.filter((use) => !/@[0-9a-f]{40}$/.test(use)),
+    [],
+  )
+})

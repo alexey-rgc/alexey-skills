@@ -12,6 +12,20 @@ const positiveInteger = (n) => Number.isSafeInteger(n) && n > 0
 // The workflow gives the default branch: a manual run counts only when started from it.
 const defaultBranch = process.env.DEFAULT_BRANCH || 'main'
 
+/** Whether `sha` is the checked-out commit of the default branch or an ancestor of it. A run
+ * started by hand executes the workflow file of the ref it was started on, and a tag or branch
+ * can borrow the default branch's name: only a commit of that branch proves the run was the
+ * trusted reviewer's. Anything that cannot be decided, an unknown commit included, is not on it. */
+export function onMain(sha, cwd = process.cwd()) {
+  if (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha)) return false
+  try {
+    execFileSync('git', ['merge-base', '--is-ancestor', sha, 'HEAD'], { ...options, cwd })
+    return true
+  } catch {
+    return false
+  }
+}
+
 function trusted(run, source, workflow, repo) {
   return (
     run.id === source.id &&
@@ -44,7 +58,7 @@ function matchesPull(run, repo, pr, getPull) {
   )
 }
 
-function newest(api, repo, pr) {
+function newest(api, repo, pr, mainHas) {
   const root = `repos/${repo}/actions`
   const name = `review-progress-${pr}`
   const { artifacts } = JSON.parse(api(`${root}/artifacts?name=${name}&per_page=100`))
@@ -77,7 +91,9 @@ function newest(api, repo, pr) {
   for (const artifact of candidates) {
     const source = artifact.workflow_run
     const run = JSON.parse(api(`${root}/runs/${source.id}`))
-    if (trusted(run, source, workflow, repo) && matchesPull(run, repo, pr, getPull)) return artifact
+    // The branch's name is not enough for a run started by hand: its commit decides.
+    const fromMain = run.event !== 'workflow_dispatch' || mainHas(run.head_sha)
+    if (trusted(run, source, workflow, repo) && fromMain && matchesPull(run, repo, pr, getPull)) return artifact
   }
 }
 
@@ -109,14 +125,14 @@ function extract(bytes, temp, output) {
   }
 }
 
-export function restore(env, api = gh) {
+export function restore(env, api = gh, mainHas = onMain) {
   const { GITHUB_REPOSITORY: repo, PR: pr, RUNNER_TEMP: temp } = env
   try {
     if (!isAbsolute(temp)) throw Error('Missing temporary directory')
     const output = join(temp, 'restore.json')
     rmSync(output, { force: true })
     if (!env.GH_TOKEN || !repo || !/^[1-9]\d*$/.test(pr)) throw Error('Missing review context')
-    const artifact = newest(api, repo, pr)
+    const artifact = newest(api, repo, pr, mainHas)
     if (!artifact) {
       console.log('No matching review progress. Starting fresh.')
       return

@@ -12,6 +12,11 @@ Decide for each id:
 - settled: a ruling, a listed divergence or a documented open item already covers it
 - wrong: the scenario cannot happen, or the claim is untrue
 - duplicate: another id in this list is the same problem; confirm the clearest one
+For a settled one, also read the document that settles it with "version" "base", as it was before
+this pull request. Set "source" to base when the text there already covers the finding, and to
+pull request when only text this pull request adds or changes does. Write that document as
+path:line in "document" and copy its deciding words, under 40, in "quote". For any other verdict
+the source is none and both stay empty.
 Without proof either way, answer wrong. Set the severity the facts deserve. Blocker: a wrong
 result, silent data loss, a leaked secret, a test weakened to pass, or spending without a limit,
 reachable in the code as merged. Major: another real defect with a consequence. Minor: the rest.
@@ -28,6 +33,9 @@ const schema = object({
       verdict: { type: 'string', enum: ['confirmed', 'settled', 'wrong', 'duplicate'] },
       severity: severity('blocker', 'major', 'minor'),
       evidence: text,
+      source: { type: 'string', enum: ['base', 'pull request', 'none'] },
+      document: text,
+      quote: text,
       problem: text,
       scenario: text,
       fix: text,
@@ -38,10 +46,11 @@ const groupSize = 4
 
 function settle(finding, verdict) {
   if (!verdict) return { ...finding, verdict: 'unverified' }
-  const { id, problem, scenario, fix, ...rest } = verdict
+  const { id, problem, scenario, fix, source, document, quote, ...rest } = verdict
   return {
     ...finding,
     ...rest,
+    ...(rest.verdict === 'settled' && { settledBy: { source, document, quote } }),
     problem: problem || finding.problem,
     scenario: scenario || finding.scenario,
     fix: fix || finding.fix,

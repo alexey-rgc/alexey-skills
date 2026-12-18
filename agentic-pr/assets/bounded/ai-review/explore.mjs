@@ -4,8 +4,14 @@ import { git } from './git.mjs'
 export const tools = [
   {
     name: 'read_file',
-    description: 'Read lines of a file in the merged repository, numbered. At most 400 lines a call.',
-    input_schema: object({ path: text, first: { type: 'integer' }, last: { type: 'integer' } }),
+    description:
+      'Read lines of a file, numbered. At most 400 lines a call. `version` is merged for the repository with the change, or base for the file as it was before the change.',
+    input_schema: object({
+      path: text,
+      first: { type: 'integer' },
+      last: { type: 'integer' },
+      version: { type: 'string', enum: ['merged', 'base'] },
+    }),
     strict: true,
   },
   {
@@ -33,12 +39,14 @@ Investigate the impact of a change, not only its lines:
    did not touch is where such a break is missed.
 You have ${limits.turns - 1} rounds of at most ${limits.calls} lookups: ask for several at once, and stop when the answer is certain.`
 
-/** Read-only lookups in the merge commit's objects. Nothing is checked out or run. */
+/** Read-only lookups in the merge commit's objects, or in its first parent's: the base the
+ * review compares with. Nothing is checked out or run. */
 export function lookup(merge, { name, input }) {
   try {
     if (name === 'read_file') {
       const first = Math.max(1, input.first)
-      const lines = git('show', `${merge}:${input.path}`)
+      const commit = input.version === 'base' ? `${merge}^1` : merge
+      const lines = git('show', `${commit}:${input.path}`)
         .split('\n')
         .slice(first - 1, Math.min(input.last, first + 399))
       const shown = lines.map((line, i) => `${first + i}\t${line}`).join('\n')

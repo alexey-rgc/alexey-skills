@@ -1,6 +1,6 @@
 // The reviewer's two read-only lookups as an MCP server on standard input and output, for a
-// conversation that runs in the Claude CLI. It reads the merge commit's objects only, and
-// writes each call to a file so that the reviewer can record what the model read.
+// conversation that runs in the Claude CLI. It reads the objects of the merge commit and its
+// base only, and writes each call to a file so that the reviewer can record what the model read.
 import { appendFileSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { lookup, tools } from './explore.mjs'
@@ -18,7 +18,12 @@ function call({ name, arguments: given = {} }) {
   if (calls > most) return text('No lookups are left. Answer now.')
   const input =
     name === 'read_file'
-      ? { path: String(given.path), first: Number(given.first) || 1, last: Number(given.last) || 400 }
+      ? {
+          path: String(given.path),
+          first: Number(given.first) || 1,
+          last: Number(given.last) || 400,
+          ...(given.version === 'base' && { version: 'base' }),
+        }
       : { pattern: String(given.pattern), paths: String(given.paths) }
   appendFileSync(log, `${JSON.stringify({ name, input })}\n`)
   return text(lookup(merge, { name, input }) || 'Empty.')

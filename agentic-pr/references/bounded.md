@@ -5,7 +5,8 @@ several. Do not install both workflows.
 The controller sends diffs, trusted project rules and whatever files the model looks up to the
 provider of each credential it uses: Anthropic, OpenRouter or OpenAI. Confirm the repository
 allows this for each one. It never checks out or executes PR code. Its two tools only read and
-search the merged files. Preserve existing external checks.
+search the merged files, and read a file as it was in the base branch. Preserve existing
+external checks.
 
 Its workflow runs on `pull_request_target`, which [setup](setup.md#1-decide-who-can-run-it)
 forbids for the Claude Code reviewer. Here it is what keeps the secrets safe: GitHub runs the
@@ -83,7 +84,9 @@ credits or a plan's monthly credits, give the key's steps and the plan's steps m
 with a plan's monthly credits". Never ask for a key or token.
 
 1. In GitHub Settings → Environments create `ai-review` and restrict its deployment branches
-   to the default branch. Confirm environment support and protect the default branch and
+   to the default branch. Do this before the first run: GitHub creates a missing environment,
+   with no rule at all, the first time a job names it, and an environment without that branch
+   rule restricts nothing. Confirm environment support and protect the default branch and
    workflow changes. If this protection is unavailable, flag the gap before activating the
    reviewer. Creating the environment needs admin rights on the repository. With write access
    only, repository secrets of the same names work with no change to the workflow, but
@@ -91,7 +94,11 @@ with a plan's monthly credits". Never ask for a key or token.
    has made the environment, set the secrets there and delete the repository ones.
 2. Set each credential as a secret of that environment, pasted at the hidden prompt:
    `gh secret set NAME --env ai-review --repo OWNER/REPO`. Then `gh secret list --env ai-review
-   --repo OWNER/REPO` shows which are set. A secret that is not set is skipped.
+   --repo OWNER/REPO` shows which are set. A secret that is not set is skipped. A secret is
+   restricted only when it lives in the environment and no repository secret has the same
+   name: any workflow on any branch can read a repository secret. Check `gh secret list --repo
+   OWNER/REPO` and have the maintainer delete each one that repeats a name here. The same holds
+   for a token that reads rules from a private repository.
 3. After owner rollout, verify on a small approved PR. Check head status, PR summary,
    inline comments and the job summary, whose "Ran on" line names the credential and model
    that answered. Only retire old credentials after successful cutover and confirming no
@@ -251,6 +258,13 @@ the two lists differ.
   files, and documents the change makes stale. Batches never judge those.
 - **Only blockers and majors.** A finding is a claim until the second step has read the code,
   its callers and the recorded decisions. It drops what is wrong, settled or a duplicate.
+- **Settled by the pull request itself.** A recorded decision settles a finding, also one the
+  same pull request adds. The checking step reads the deciding document as merged and as it
+  was in the base branch, and says which settles it. Text already in the base drops the
+  finding. Text only the pull request adds keeps it out of the blockers and majors, but the
+  review lists it under its own heading, with the document and the words, so the maintainer
+  can disagree. The reviewer takes the model's word for the source and does not compare the
+  quote with the base file, and the next push does not list it again.
 - **At most ten comments**, blockers first. The rest are in the job summary.
 - **After a push** only files that changed since the last complete review are reviewed, and
   its blockers are checked again. Starting the workflow by hand reviews everything.
@@ -266,7 +280,11 @@ the two lists differ.
   artifact for seven days. The next run of the pull request reuses what still matches, also
   when the base branch has moved, and pays for the rest. A review after a push covered the
   changed files only, so only a re-run of its job reuses it; the summary names the right way.
-  Choose `fresh` on a manual run to start over.
+  Choose `fresh` on a manual run to start over. Saved work is taken only from a run of this
+  workflow: one a pull request started, or one started by hand whose commit is on the default
+  branch. That branch's name is not enough for the second, since a tag or a branch can carry
+  it with a workflow file of its own. A commit that cannot be checked is not on it, and the
+  review then pays again.
 - **Only a confirmed blocker fails the review.** An unreviewed file, an unfinished whole-change
   pass or an unchecked finding makes it incomplete, never passed.
 

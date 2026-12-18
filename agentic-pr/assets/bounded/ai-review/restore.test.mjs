@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { restore } from './restore.mjs'
+import { onMain, restore } from './restore.mjs'
 
 const repo = { full_name: 'example/project', id: 1 }
 const workflow = { id: 2, path: '.github/workflows/ai-review.yml' }
@@ -31,6 +31,9 @@ const artifact = {
   workflow_run: { id: 3, repository_id: 1, head_repository_id: 1, head_branch: 'sam/topic' },
 }
 const progress = '{"completed":[1]}'
+// A commit of `main`, for a run started by hand: its saved work counts only from there.
+const onMainCommit = 'a'.repeat(40)
+const elsewhere = 'b'.repeat(40)
 const root = 'repos/example/project/actions'
 const listing = `${root}/artifacts?name=review-progress-17&per_page=100`
 
@@ -56,14 +59,18 @@ function fixture(t) {
   }
   function attempt(bytes) {
     writeFileSync(output, 'stale')
-    restore(env, (path, ...args) => {
-      requests.push([path, ...args])
-      if (path.endsWith('/zip')) {
-        downloads.push(path)
-        return bytes
-      }
-      return JSON.stringify(responses[path])
-    })
+    restore(
+      env,
+      (path, ...args) => {
+        requests.push([path, ...args])
+        if (path.endsWith('/zip')) {
+          downloads.push(path)
+          return bytes
+        }
+        return JSON.stringify(responses[path])
+      },
+      (sha) => sha === onMainCommit,
+    )
   }
   return { env, home, temp, output, responses, requests, downloads, warnings, zip, attempt }
 }
@@ -107,10 +114,69 @@ test('one page and ten run lookups bound the search even when every recent candi
 test('a manual re-request can resume a previous run without PR associations', (t) => {
   const { env, responses, zip, attempt, output } = fixture(t)
   env.GITHUB_RUN_ID = '20'
-  responses[`${root}/runs/3`] = { ...run, event: 'workflow_dispatch', head_branch: 'main', pull_requests: [] }
+  responses[`${root}/runs/3`] = {
+    ...run,
+    event: 'workflow_dispatch',
+    head_branch: 'main',
+    head_sha: onMainCommit,
+    pull_requests: [],
+  }
   responses[listing] = { artifacts: [{ ...artifact, workflow_run: { ...artifact.workflow_run, head_branch: 'main' } }] }
   attempt(zip({ 'progress.json': progress }))
   assert.equal(readFileSync(output, 'utf8'), progress)
+})
+
+test('a run started by hand is trusted only when its commit is on main, and the next candidate is tried', (t) => {
+  const { responses, zip, attempt, downloads, temp } = fixture(t)
+  const manual = { ...run, event: 'workflow_dispatch', head_branch: 'main', pull_requests: [] }
+  const fromManual = { ...artifact, workflow_run: { ...artifact.workflow_run, head_branch: 'main' } }
+  responses[listing] = { artifacts: [fromManual] }
+  // A tag or a branch can borrow the name `main` and carry its own copy of the workflow.
+  for (const head_sha of [elsewhere, undefined, null, 'main', onMainCommit.slice(1), `${onMainCommit}\n`]) {
+    responses[`${root}/runs/3`] = { ...manual, head_sha }
+    attempt(zip({ 'progress.json': progress }))
+    assert.deepEqual(downloads, [], JSON.stringify(head_sha))
+    assert.deepEqual(readdirSync(temp), [])
+  }
+  // The forged one is newer: it is skipped, and the older trusted run's work is restored.
+  responses[`${root}/runs/3`] = { ...manual, head_sha: elsewhere }
+  responses[`${root}/runs/6`] = { ...run, id: 6 }
+  const older = {
+    ...artifact,
+    id: 5,
+    created_at: new Date(Date.now() - 10000).toISOString(),
+    workflow_run: { ...artifact.workflow_run, id: 6 },
+  }
+  responses[listing] = { artifacts: [fromManual, older] }
+  attempt(zip({ 'progress.json': progress }))
+  assert.deepEqual(downloads, [`${root}/artifacts/5/zip`])
+})
+
+test('only the checked-out commit and its ancestors are on main, and no error says otherwise', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'restore-main-'))
+  t.after(() => rmSync(home, { recursive: true, force: true }))
+  const identity = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@localhost', GIT_COMMITTER_NAME: 't' }
+  const env = { PATH: process.env.PATH, HOME: home, ...identity, GIT_COMMITTER_EMAIL: 't@localhost' }
+  const git = (...args) => execFileSync('git', args, { cwd: home, env, encoding: 'utf8' }).trim()
+  const commit = (message) => {
+    git('commit', '--quiet', '--allow-empty', '-m', message)
+    return git('rev-parse', 'HEAD')
+  }
+  git('init', '--quiet', '--initial-branch=main')
+  const first = commit('first')
+  const tip = commit('second')
+  // A tag named like the branch, on a commit the branch never had.
+  git('checkout', '--quiet', '--detach', first)
+  const foreign = commit('a workflow of its own')
+  git('tag', 'main', foreign)
+  git('checkout', '--quiet', '--detach', tip)
+  assert.equal(onMain(tip, home), true)
+  assert.equal(onMain(first, home), true)
+  assert.equal(onMain(foreign, home), false)
+  for (const unknown of ['c'.repeat(40), 'main', 'HEAD', tip.slice(0, 12), `--is-ancestor`, undefined, null, 7])
+    assert.equal(onMain(unknown, home), false, String(unknown))
+  // Outside a repository nothing can be decided.
+  assert.equal(onMain(tip, tmpdir()), false)
 })
 
 test('an unlinked target run must match the same-repo PR head, whatever branch it is merged into', (t) => {
