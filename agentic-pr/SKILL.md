@@ -18,11 +18,28 @@ Start in the target repository. Inspect, read-only, before the question below; r
 ## Choose one reviewer
 
 How the reviews are paid for decides the reviewer. If the maintainer has not said, ask before
-writing any file. Make it your whole first message: one line of at most fifteen words on what
-you found, such as "Default branch `main`, no AI review installed yet.", then the question
-below, word for word and without the quote marks, and nothing else. If no GitHub remote
-confirms the default branch, name the local one. Do not explain the reviewers or list what you
-will build yet.
+writing any file. Say first, in one line of at most fifteen words, what you found, such as
+"Default branch `main`, no AI review installed yet."; if no GitHub remote confirms the default
+branch, name the local one. Do not explain the reviewers or list what you will build yet.
+
+**With a tool that asks the user** (`AskUserQuestion` in Claude Code, or its like in another
+agent), ask through it, in one call with these two questions and nothing else:
+
+1. Header `Paid by`, several answers allowed: "How should the AI reviews of pull requests be
+   paid for? Pick one or more: each backs up the others."
+   - `Anthropic API key`: Purchased credits, or the monthly API credits of a Max or Ultra plan.
+   - `Claude plan token`: The plan's own usage limits, no API bill.
+   - `OpenAI API key`: Purchased credits, or the monthly API credits of a ChatGPT Pro or
+     Business plan. Reviews then run on GPT, not Claude.
+   - `OpenRouter key`: The same Claude models, billed through OpenRouter.
+2. Header `Several keys`, one answer: "With more than one credential, two keys of one kind
+   included, how should they be used?"
+   - `Failover (Recommended)`: The first is used until it fails, then the next takes over.
+   - `Rotation`: Each review starts on the next one, to spread the use; the others back it up.
+   - `Just one key`: Nothing to choose.
+
+**Without such a tool**, make this the rest of your first message, word for word and without
+the quote marks:
 
 > How should the reviews be paid for? Pick one or more.
 >
