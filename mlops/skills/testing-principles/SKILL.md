@@ -98,6 +98,17 @@ against a local database or local files, and a pass on a laptop does not count f
 - The stages, the cost rule and the pipeline files are in
   [references/stages-and-pipeline.md](references/stages-and-pipeline.md).
 
+## One more way to catch errors: an AI review
+
+Apart from the tests and the CI/CD pipeline, an AI agent can review each open pull request. It
+reads the change and the code the change affects, and comments on what looks wrong. It is a
+good way to avoid blunders, because it can catch a mistake nobody wrote a test for.
+
+It is not foolproof: it can miss a real bug or report a false one. So it comes on top of the
+stages above and replaces none of them. A clean review does not prove that a change works, and
+a finding is checked against the code before it is acted on. Each review is paid, so it keeps
+to a cap the owner has approved (point 7).
+
 ## Where tests live
 
 One folder per kind of test, so a stage picks its tests by folder and nothing else. The
