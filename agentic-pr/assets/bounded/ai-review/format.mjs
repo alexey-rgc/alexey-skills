@@ -2,7 +2,7 @@ const inlineLimit = 10
 const rank = { blocker: 0, major: 1, minor: 2 }
 const escapeHtml = (value) =>
   value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('@', '&#64;')
-const count = (number, noun) => `${number} ${noun}${number === 1 ? '' : 's'}`
+const count = (number, noun, plural = `${noun}s`) => `${number} ${number === 1 ? noun : plural}`
 
 /** The findings worth a comment, the worst first, and the rest for the job summary. */
 export function select(findings) {
@@ -39,12 +39,44 @@ export function detail(f) {
   ].join('\n\n')
 }
 
+/** A credential the run left, how an unfinished run ended and what to do next. */
+function ending(report) {
+  const rows = []
+  if (report.ran?.length) rows.push(`Ran on ${escapeHtml(report.ran.join(', then '))}.`)
+  if (report.switched?.length && !report.exhausted)
+    rows.push(`**Changed credential during the run:** ${escapeHtml(report.switched.join('; '))}.`)
+  if (report.limited) rows.push(`**Stopped at the spending limit.** ${report.next}`)
+  else if (report.stopped) rows.push(`**Stopped: ${escapeHtml(report.stopped)}.** ${report.next}`)
+  else if (!report.complete) rows.push(report.next)
+  if (report.exhausted)
+    rows.push(
+      'No credential is left. If the repository is connected to Codex, the comment `@codex review` asks it for a review meanwhile.',
+    )
+  return rows
+}
+
 export function summary(report, unanchored) {
   const dropped = report.findings.filter((f) => ['wrong', 'settled', 'duplicate'].includes(f.verdict)).length
   const rows = [
     `## AI review · ${report.title}`,
     `Commit \`${report.head}\`, ${report.scope}. ${count(report.findings.length, 'finding')} raised, ${dropped} dropped after a check against the repository.`,
   ]
+  if (report.reused) {
+    const { batch, partial, whole, verify } = report.reused
+    rows.push(
+      `Reused ${count(batch, 'batch', 'batches')}, ${count(partial, 'partial batch', 'partial batches')}, ` +
+        `${count(whole, 'whole-change pass', 'whole-change passes')} and ${count(verify, 'verification group')}.`,
+      `Model \`${report.model}\`. Reported cost $${report.reportedUSD.toFixed(2)} of this run's ` +
+        `estimated $${report.budgetUSD} limit (${report.budgetSource}).` +
+        (report.planUSD ? ` $${report.planUSD.toFixed(2)} of it ran on a Claude plan and was not billed.` : ''),
+    )
+    if (report.covered.length)
+      rows.push(
+        `${count(report.covered.length, 'file')} had the detailed pass in ` +
+          `${report.parts.map((n) => `#${n}`).join(', ')}: here only the whole-change pass read them.`,
+      )
+    rows.push(...ending(report))
+  }
   if (report.missing.length) rows.push(`**Not reviewed:** ${escapeHtml(report.missing.slice(0, 30).join(', '))}`)
   if (report.errors.length) rows.push(`**Errors:** ${escapeHtml([...new Set(report.errors)].join(', '))}`)
   for (const f of unanchored) rows.push(`\`${f.path}:${f.line}\`\n\n${detail(f)}`)

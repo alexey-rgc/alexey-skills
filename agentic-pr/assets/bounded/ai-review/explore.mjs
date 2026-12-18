@@ -11,12 +11,12 @@ export const tools = [
   {
     name: 'search',
     description:
-      'Search the merged repository with an extended regular expression (git grep -E). `paths` is a git pathspec such as packages/gpu or *.sql; use . for everything. Returns 80 lines, and says how many it left out.',
+      'Search the merged repository with an extended regular expression (git grep -E). `paths` is a git pathspec such as src/api or *.sql; use . for everything. Returns 80 lines, and says how many it left out.',
     input_schema: object({ pattern: text, paths: text }),
     strict: true,
   },
 ]
-const limits = { turns: 20, calls: 12, bytes: 1_600_000 }
+export const limits = { turns: 20, calls: 12, bytes: 1_600_000 }
 
 /** How to find what a change breaks. Both the step that finds and the step that checks read it. */
 export const impact = `Your tools read and search the whole repository at the merged state, not only the change.
@@ -55,13 +55,19 @@ export function lookup(merge, { name, input }) {
   }
 }
 
-/** One question, with lookups until the model answers. The conversation only grows, so each
- * turn reads the earlier ones from the cache. */
-export async function converse({ client, look, content, progress = () => {}, ...request }) {
+/** One question, with lookups until the model answers, on whichever credential the client
+ * is using. A client that has one credential and no `converse` is asked turn by turn. */
+export function converse({ client, ...conversation }) {
+  return client.converse ? client.converse(conversation, dialogue) : dialogue(client.ask, conversation)
+}
+
+/** The conversation through the API. It only grows, so each turn reads the earlier ones from
+ * the cache. */
+export async function dialogue(ask, { look, content, progress = () => {}, ...request }) {
   const messages = [{ role: 'user', content }]
   let lookups = 0
   for (let turn = 1; turn <= limits.turns; turn++) {
-    const reply = await client.ask({ ...request, tools, messages })
+    const reply = await ask({ ...request, tools, messages })
     if (reply.stop_reason !== 'tool_use') {
       progress(`answered after ${lookups} lookups`)
       return answer(reply)

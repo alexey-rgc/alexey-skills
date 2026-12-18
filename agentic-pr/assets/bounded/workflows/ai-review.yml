@@ -3,17 +3,34 @@ on:
   workflow_dispatch:
     inputs:
       pr:
-        description: Open PR number to review against main
+        description: Open PR number to review against its base branch
         type: number
         required: true
+      fresh:
+        description: Ignore saved work and pay for a full new review
+        type: boolean
+        default: false
+      budget:
+        description: Spending limit in whole USD for this run (empty = from the size of the change)
+        type: string
+        default: ''
+      model:
+        description: Model for this run (default = the one in .github/ai-review/config.mjs)
+        type: choice
+        options: [default, claude-opus-5-5, claude-sonnet-5-5]
+        default: default
+  # A pull request into any branch: GitHub runs this file, and checks out the code below, from
+  # the default branch whatever the base is.
   pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
 
 permissions:
   contents: read
-  statuses: write
-  pull-requests: write
+
+env:
+  PR: ${{ github.event.pull_request.number || inputs.pr }}
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
 concurrency:
   group: ai-review-${{ github.event.pull_request.number || inputs.pr }}
@@ -21,33 +38,48 @@ concurrency:
 
 jobs:
   ai-review:
+    permissions:
+      contents: read
+      actions: read
+      statuses: write
+      pull-requests: write
+    # Only the people named here start a paid review, by marking a pull request ready, by pushing
+    # to a ready one, or by hand. Write their GitHub logins in the list: until then no review
+    # starts. A rerun counts as whoever asked for it. This file is read from the default branch,
+    # so a pull request cannot add a name. The job runs from the default branch only: were GitHub
+    # ever to run it from a pull request's base branch, it would be skipped, not trusted.
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      contains(fromJSON('["REPLACE_WITH_GITHUB_LOGIN"]'), github.triggering_actor) &&
+      github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'pull_request_target' && !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.type == 'User' &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association))
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)))
     runs-on: ubuntu-latest
     environment: ai-review
     timeout-minutes: 45
-    env:
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      # The head of main, for both events: an event's own base can be older.
-      BASE_SHA: ${{ github.sha }}
-      PR: ${{ github.event.pull_request.number || inputs.pr }}
-      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
     steps:
-      - name: Verify manual review target
-        if: github.event_name == 'workflow_dispatch'
+      # Its branches and its review-budget label are read now, not from the event: a re-run
+      # sees today's label. The reviewed head is the event's, or today's for a manual run.
+      - name: Read the pull request
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
           [[ "$PR" =~ ^[1-9][0-9]*$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er '
-            select(.state=="open" and .draft==false and .base.ref=="main" and
+          name='^[A-Za-z0-9._/-]+$'
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" | jq -er --arg name "$name" '
+            select(.state=="open" and .draft==false and
               .head.repo.full_name==env.GITHUB_REPOSITORY and
+              .base.repo.full_name==env.GITHUB_REPOSITORY and
+              (.base.ref | test($name)) and (.head.ref | test($name)) and
               .user.type=="User" and (.author_association | IN("OWNER","MEMBER","COLLABORATOR"))) |
-            "HEAD_SHA=\(.head.sha)"' >> "$GITHUB_ENV"
+            "HEAD_SHA=\(if (env.EVENT_HEAD // "") == "" then .head.sha else env.EVENT_HEAD end)",
+            "BASE_REF=\(.base.ref)",
+            "HEAD_REF=\(.head.ref)",
+            "BUDGET_LABEL=\([.labels[].name | select(test("^review-budget:[0-9]{1,4}$")) | ltrimstr("review-budget:")][0] // "")"
+            ' >> "$GITHUB_ENV"
       - name: Mark the PR head pending
         id: pending
         env:
@@ -55,24 +87,38 @@ jobs:
         run: |
           gh api "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f context=ai-review \
             -f state=pending -f target_url="$RUN_URL" --silent
-      # The working tree, rules and controller always come from main.
+      # The working tree, rules and controller always come from the default branch.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # The merge is computed here: GitHub's own can still point at an older main.
+      # The merge is computed here: GitHub's own can still point at an older base. The base is
+      # the head of the pull request's base branch: for the default branch, the commit this job runs from.
       - name: Fetch merge objects only, never check out or execute PR content
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
-            fetch --no-tags --no-recurse-submodules origin "refs/pull/$PR/head"
+          fetch() {
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+              fetch --no-tags --no-recurse-submodules origin "$1"
+          }
+          BASE_SHA=$GITHUB_SHA
+          if [[ "$BASE_REF" != "$DEFAULT_BRANCH" ]]; then
+            fetch "refs/heads/$BASE_REF"
+            BASE_SHA=$(git rev-parse FETCH_HEAD)
+          fi
+          echo "BASE_SHA=$BASE_SHA" >> "$GITHUB_ENV"
+          fetch "refs/pull/$PR/head"
           [[ "$(git rev-parse FETCH_HEAD)" == "$HEAD_SHA" ]]
           tree=$(git merge-tree --write-tree "$BASE_SHA" "$HEAD_SHA")
           merge=$(git -c user.name=review -c user.email=review@localhost commit-tree \
             "$tree" -p "$BASE_SHA" -p "$HEAD_SHA" -m "Local review snapshot")
           echo "MERGE_SHA=$merge" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
       # After a push, only what changed since the last complete review is reviewed. A review
       # started by hand covers everything.
       - name: Find the last complete review
@@ -80,10 +126,54 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node .github/ai-review/previous.mjs
-      - name: Review with Opus
+      # The parts of a phase: pull requests merged into this one's branch with a complete review.
+      - name: Find files already reviewed in merged parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ai-review/parts.mjs
+      - name: Restore progress for this PR
+        if: ${{ !inputs.fresh }}
+        timeout-minutes: 2
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/ai-review/restore.mjs
+      # A Claude plan is used through the Claude CLI. This step sees only whether a plan token is
+      # set, never the token. If the install fails, the review runs on the other credentials.
+      - name: Install the Claude CLI when a plan token is set
+        timeout-minutes: 3
+        continue-on-error: true
+        env:
+          PLAN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN != '' || secrets.CLAUDE_CODE_OAUTH_TOKEN_2 != '' }}
+        run: |
+          [ "$PLAN" = true ] || exit 0
+          npm install --global @anthropic-ai/claude-code@2.1.351
+          claude --version
+      - name: Review
+        timeout-minutes: 37
+        # One line for each credential in .github/ai-review/config.mjs. A secret that is not set
+        # arrives empty and is skipped.
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY_2: ${{ secrets.ANTHROPIC_API_KEY_2 }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          CLAUDE_CODE_OAUTH_TOKEN_2: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_2 }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY_2: ${{ secrets.OPENAI_API_KEY_2 }}
+          BUDGET: ${{ inputs.budget }}
+          MODEL: ${{ inputs.model }}
         run: node .github/ai-review/run.mjs
+      # Leave time for upload and publication even if the model step times out.
+      - name: Save review progress
+        if: always() && steps.pending.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review-progress-${{ env.PR }}
+          path: ${{ runner.temp }}/progress.json
+          if-no-files-found: ignore
+          retention-days: 7
+          overwrite: true
       - name: Publish result on the reviewed head
         if: always() && !cancelled() && steps.pending.outcome == 'success'
         env:

@@ -20,7 +20,7 @@ Send repository content to Anthropic only with approval. The workflow carries bo
 
 The token belongs to the person who made it. For one secret shared across repositories Anthropic recommends an API key instead.
 
-**B. API key, billed in the Claude Console.** Separate from any chat subscription; suits a team account. This reviewer spends purchased API credits only: Ultra's $200 a month does not cover runs of Anthropic's GitHub Action ([API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)). To use that credit, install the [bounded API reviewer](bounded.md#pay-with-ultras-monthly-credit) instead.
+**B. API key, billed in the Claude Console.** Separate from any chat subscription; suits a team account. This reviewer spends purchased API credits only: Ultra's $200 a month does not cover runs of Anthropic's GitHub Action ([API credits](https://support.claude.com/en/articles/17154008-monthly-api-credits-for-max-ultra-and-team-plans)). To use that credit, install the [bounded API reviewer](bounded.md#anthropic-api-key) instead.
 
 1. Open https://platform.claude.com/settings/keys, pick the billed workspace, create a key for this repository only and set a monthly spend limit.
 2. Run `gh secret set ANTHROPIC_API_KEY --repo OWNER/REPO` and paste the key at the hidden prompt.

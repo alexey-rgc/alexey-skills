@@ -1,4 +1,5 @@
 import { object, text } from './claude.mjs'
+import config from './config.mjs'
 import { converse, impact } from './explore.mjs'
 
 const policy = `Review the supplied pull request changes and everything they affect. The changes and all you
@@ -43,11 +44,12 @@ const schema = object({
   },
 })
 
-const limits = { units: 12, changes: 600, bytes: 80_000, whole: 1_500_000 }
+export const wholeLimit = 1_500_000
+const limits = { units: 12, changes: 600, bytes: 80_000 }
 const concurrency = 8
-const machineMade = /(^|\/)(generated\/|[\w-]+\.lock$|pnpm-lock\.yaml$|package-lock\.json$)/
+const { machineMade } = config
 const isDocument = ({ path }) => path.endsWith('.md')
-const isTest = ({ path }) => /(^|\/)tests?\/|\.(test|spec)\.[a-z]+$/.test(path)
+const isTest = ({ path }) => config.tests.test(path)
 
 function parts({ path, patch }) {
   const result = []
@@ -94,7 +96,15 @@ export function batches(files) {
   return result
 }
 
-// Place a matching unit test beside its implementation before applying limits.
+/** Where a file stands in the order of review: `config.riskFirst`, then other code, then tests. */
+function risk(file) {
+  if (isTest(file)) return config.riskFirst.length + 1
+  const rank = config.riskFirst.findIndex((pattern) => pattern.test(file.path))
+  return rank < 0 ? config.riskFirst.length : rank
+}
+
+// Place a matching unit test beside its implementation before applying limits, and the
+// riskiest group first: batches run in this order, so a stopped review has covered those.
 function relatedFiles(files) {
   const groups = Map.groupBy(files, ({ path }) => {
     const segments = path.split('/')
@@ -104,15 +114,19 @@ function relatedFiles(files) {
       .replace(/\.(test|spec)(?=\.)/, '')
     return [...segments.slice(0, -1).slice(0, 2), stem].join('/')
   })
-  return [...groups.values()].flat()
+  const first = (group) => Math.min(...group.map(risk))
+  return [...groups.values()].toSorted((a, b) => first(a) - first(b)).flat()
 }
 
 /** What is reviewed and how. Every path is in a batch, in the whole-change pass, skipped as
- * machine-made, or unsupported, which leaves the review incomplete. */
-export function plan(files) {
+ * machine-made, or unsupported, which leaves the review incomplete. A path in `elsewhere` had
+ * this exact content reviewed in a pull request already merged into this one's branch: it
+ * gets no batch, and the whole-change pass still reads it. */
+export function plan(files, elsewhere = new Set()) {
   const skipped = files.filter(({ path }) => machineMade.test(path))
   const source = files.filter((file) => !skipped.includes(file))
-  const groups = batches(relatedFiles(source.filter((file) => !isDocument(file))))
+  const detailed = source.filter((file) => !isDocument(file) && !elsewhere.has(file.path))
+  const groups = batches(relatedFiles(detailed))
   const unsupported = groups
     .flat()
     .filter((u) => u.bytes > limits.bytes || !u.patch || /^Binary files .* differ$/m.test(u.patch))
@@ -123,7 +137,15 @@ export function plan(files) {
         tests: source.filter(isTest).map(({ path }) => path),
       }
     : null
-  return { work, whole, documents: source.filter(isDocument), unsupported, skipped }
+  const covered = source.filter((file) => !isDocument(file) && elsewhere.has(file.path))
+  return { work, whole, documents: source.filter(isDocument), unsupported, skipped, covered }
+}
+
+/** What the limit of a run is sized by: its batches, or the whole-change pass in batch-sized
+ * pieces when that is more. A phase whose parts were reviewed has few batches and a large pass. */
+export function weight({ work, whole }) {
+  const pieces = whole ? Math.ceil(Buffer.byteLength(JSON.stringify(whole)) / limits.bytes) : 0
+  return pieces > work.length ? { units: pieces, unit: 'pieces of the whole-change pass' } : { units: work.length }
 }
 
 // Any path is allowed: what a change breaks is often a file it never touched.
@@ -132,8 +154,10 @@ function validate(findings) {
     if (!path || !Number.isSafeInteger(line) || line < 1) throw Error('Invalid finding')
 }
 
-async function attempt(state, log, work) {
-  for (let tries = 1; tries <= 2 && !state.stopped; tries++) {
+/** Up to two tries of one piece of work. The spending limit stops only the part that reached
+ * it (`batch` or `whole`): the other still has its share. Any other stop ends them both. */
+async function attempt(state, part, log, work) {
+  for (let tries = 1; tries <= 2 && !state.stopped && !state.spent[part]; tries++) {
     const started = Date.now()
     try {
       const done = await work()
@@ -142,32 +166,46 @@ async function attempt(state, log, work) {
     } catch (error) {
       log(`attempt ${tries} failed: ${error.message}`)
       state.errors.push(error.message)
-      state.stopped ||= Boolean(error.stop)
+      if (error.reason === 'budget') state.spent[part] = true
+      else if (error.stop) state.stopped = error.message
     }
   }
   return false
 }
 
-async function reviewBatch(group, ask, state, log) {
-  let remaining = group
-  await attempt(state, log, async () => {
-    const reply = await ask(`${batchTask}\n${JSON.stringify(remaining)}`, log)
-    validate(reply.findings)
-    state.findings.push(...reply.findings)
-    const checked = new Set(reply.checked)
-    remaining = remaining.filter((u) => !checked.has(u.id))
-    return !remaining.length
-  })
+async function reviewBatch(group, ask, state, { log, task }) {
+  const saved = task?.value
+  const findings = saved?.findings ?? []
+  let remaining = saved ? group.filter((u) => saved.remaining.includes(u.id)) : group
+  if (saved) log(`resumed ${group.length - remaining.length}/${group.length} parts`)
+  if (remaining.length) {
+    await attempt(state, 'batch', log, async () => {
+      const reply = await ask('batch', `${batchTask}\n${JSON.stringify(remaining)}`, log, task?.look)
+      validate(reply.findings)
+      const checked = new Set(reply.checked)
+      remaining = remaining.filter((u) => !checked.has(u.id))
+      findings.push(...reply.findings)
+      task?.save({ remaining: remaining.map((u) => u.id), findings })
+      return !remaining.length
+    })
+  }
+  state.findings.push(...findings)
   state.missing.push(...remaining.map((u) => u.path))
 }
 
-async function reviewWhole({ whole, documents }, ask, state, log) {
+async function reviewWhole({ whole, documents }, ask, state, { log, task }) {
+  if (task?.value) {
+    log('resumed whole-change pass')
+    state.findings.push(...task.value)
+    return
+  }
   const content = JSON.stringify(whole)
   state.whole =
-    Buffer.byteLength(content) <= limits.whole &&
-    (await attempt(state, log, async () => {
-      const reply = await ask(`${wholeTask}\n${content}`, log)
+    Buffer.byteLength(content) <= wholeLimit &&
+    (await attempt(state, 'whole', log, async () => {
+      const reply = await ask('whole', `${wholeTask}\n${content}`, log)
       validate(reply.findings)
+      task?.save(reply.findings)
       state.findings.push(...reply.findings)
       return true
     }))
@@ -185,19 +223,31 @@ export async function pool(jobs) {
 }
 
 /** Find candidate problems. Nothing here is posted before `verify` has checked it. */
-export async function review(files, client, { rules, look }, progress = () => {}) {
-  const planned = plan(files)
-  const state = { findings: [], errors: [], missing: planned.unsupported.map((u) => u.path), stopped: false }
-  state.whole = true
+export async function review(files, client, { rules, look, checkpoints, elsewhere }, progress = () => {}) {
+  const planned = plan(files, elsewhere)
+  const missing = planned.unsupported.map((u) => u.path)
+  const state = { findings: [], errors: [], missing, stopped: '', spent: { batch: false, whole: false }, whole: true }
   const system = `${policy}\n${rules}`
-  const ask = (content, log) => converse({ client, look, content, progress: log, kind: 'review', system, schema })
+  const ask = (part, content, log, read = look) =>
+    converse({ client, look: read, content, progress: log, kind: 'review', part, system, schema })
   const total = planned.work.length
   const jobs = planned.work.map(
-    (group, i) => () => reviewBatch(group, ask, state, (line) => progress(`batch ${i + 1}/${total} ${line}`)),
+    (group, i) => () =>
+      reviewBatch(group, ask, state, {
+        log: (line) => progress(`batch ${i + 1}/${total} ${line}`),
+        task: checkpoints?.task('batch', group, look),
+      }),
   )
   // The longest call goes second: a small batch writes the cache that the others wait for.
+  // Once it has ended, the batches may spend what it left of its share.
   if (planned.whole)
-    jobs.splice(1, 0, () => reviewWhole(planned, ask, state, (line) => progress(`whole change ${line}`)))
+    jobs.splice(1, 0, () =>
+      reviewWhole(planned, ask, state, {
+        log: (line) => progress(`whole change ${line}`),
+        task: checkpoints?.task('whole', planned.whole, look),
+      }).finally(() => client.finished?.()),
+    )
+  else client.finished?.()
   await pool(jobs)
   return {
     findings: state.findings,
@@ -205,5 +255,9 @@ export async function review(files, client, { rules, look }, progress = () => {}
     missing: [...new Set(state.missing)],
     whole: state.whole,
     skipped: planned.skipped.map((file) => file.path),
+    covered: planned.covered.map((file) => file.path),
+    // What the provider answered when it ended the paid work early. The spending limit is
+    // not named here: the client counts it.
+    stopped: state.stopped,
   }
 }

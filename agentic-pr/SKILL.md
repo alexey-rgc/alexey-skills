@@ -8,7 +8,7 @@ description: Set up, adapt, update or troubleshoot Claude reviews of pull reques
 If a review is already installed and the request is about its result, speed, cost or comments, or
 about updating or replacing it, follow [running](references/running.md). To set one up, go on here.
 
-Start in the target repository and read [setup](references/setup.md) and the [templates](assets/). Inspect, read-only:
+Start in the target repository. Inspect, read-only, before the question below; read the guide and the [templates](assets/) of the chosen reviewer after its answer:
 
 - existing workflows, contributor rules, package scripts, architecture docs and `rgc-engineering.yaml`;
 - whether the team works through pull requests (`gh pr list --state all --limit 5`) and the default branch (`gh repo view --json defaultBranchRef`);
@@ -17,17 +17,33 @@ Start in the target repository and read [setup](references/setup.md) and the [te
 
 ## Choose one reviewer
 
-How the reviews are paid for decides the reviewer. If the maintainer has not said, ask this one
-question before writing any file:
+How the reviews are paid for decides the reviewer. If the maintainer has not said, ask before
+writing any file. Make it your whole first message: one line of at most fifteen words on what
+you found, such as "Default branch `main`, no AI review installed yet.", then the question
+below, word for word and without the quote marks, and nothing else. If no GitHub remote
+confirms the default branch, name the local one. Do not explain the reviewers or list what you
+will build yet.
 
-| Paid by | Reviewer | Secret | Recipe |
-| --- | --- | --- | --- |
-| The usage limits of a Claude plan (OAuth token) | Claude Code | `CLAUDE_CODE_OAUTH_TOKEN` | [setup §2 A](references/setup.md#2-connect-claude) |
-| Ultra's $200 of monthly API credits (API key) | Bounded API | `ANTHROPIC_API_KEY` | [bounded](references/bounded.md#pay-with-ultras-monthly-credit) |
-| Purchased API credits (API key) | Bounded API, or Claude Code for the RGC checker | `ANTHROPIC_API_KEY` | [bounded](references/bounded.md#hand-over) or [setup §2 B](references/setup.md#2-connect-claude) |
+> How should the reviews be paid for? Pick one or more.
+>
+> 1. **Anthropic API key**: purchased credits, or the monthly API credits of a Max or Ultra plan.
+> 2. **Claude plan token**: the plan's own usage limits, no API bill.
+> 3. **OpenAI API key**: purchased credits, or the monthly API credits of a ChatGPT Pro or
+>    Business plan. Reviews then run on GPT, not Claude.
+> 4. **OpenRouter key**: the same Claude models, billed through OpenRouter.
+>
+> With more than one (two keys of one kind count), each backs up the others. Then also say
+> which: **failover**, the first is used until it fails, or **rotation**, each review starts
+> on the next one.
 
-Never pair the monthly credit with the Claude Code reviewer: Anthropic does not let the credit
-pay for runs of its GitHub Action, even with an API key from the linked organization.
+| Answer | Reviewer | Recipe |
+| --- | --- | --- |
+| A Claude plan token and nothing else | Claude Code, secret `CLAUDE_CODE_OAUTH_TOKEN` | [setup §2 A](references/setup.md#2-connect-claude) |
+| Anything else: one key, or several credentials of any kind | Bounded API, one secret for each | [bounded: credentials](references/bounded.md#credentials) |
+| Purchased Anthropic credits in a project that needs the bundled RGC checker | Claude Code, secret `ANTHROPIC_API_KEY` | [setup §2 B](references/setup.md#2-connect-claude) |
+
+Never pair a plan's monthly API credit with the Claude Code reviewer: Anthropic does not let the
+credit pay for runs of its GitHub Action, even with an API key from the linked organization.
 
 Preserve an existing installation's authentication and required checks. For a new standalone
 API installation, use [bounded review](references/bounded.md) and follow its setup and
@@ -37,9 +53,13 @@ checker with generic defaults. Keep just one active reviewer. For OAuth, tool-ba
 or projects requiring the bundled RGC checker, follow the Claude Code path below. State
 that this path relies on reported coverage and requires trusted workflow writers.
 
-Both paths use Opus 5.5 and a $12 per-run budget. The bounded path runs at high effort with 32,768
-output tokens per request, the Claude Code path with 16,384. Both read the whole repository and
-trace what a change affects, files it never touched included.
+Both paths use Opus 5.5; on the bounded path an OpenAI key runs `gpt-6.2-sol` instead. The
+Claude Code path has a $12 budget per run. The bounded path sizes
+its limit by the change, $4 plus $1 per batch up to $25, resumes an interrupted review from
+saved work, reviews pull requests into any branch, and starts a paid review only for the people
+its workflow names. The bounded path runs at high effort with 32,768 output tokens per request,
+the Claude Code path with 16,384. Both read the whole repository and trace what a change
+affects, files it never touched included.
 Report only blockers and majors, each checked against the code and the recorded decisions
 before it is posted: the problem, the scenario and the fix, in a few sentences. Post at most ten
 comments and one short summary per run. Keep settings, credentials, paid calls,

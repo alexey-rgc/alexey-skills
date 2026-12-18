@@ -61,34 +61,54 @@ function grouped(findings) {
   return groups
 }
 
+function applyVerdicts(group, reply, verdicts) {
+  const ids = new Set(group.map((item) => item.id))
+  for (const verdict of reply.verdicts) {
+    if (!ids.delete(verdict.id)) throw Error('Unexpected verification id')
+  }
+  for (const verdict of reply.verdicts) verdicts.set(verdict.id, verdict)
+  return !ids.size
+}
+
 /** Check each finding against the whole repository. One whose check failed stays, marked
  * `unverified`, so that nothing is dropped without a reason. */
 export async function verify(findings, client, context, progress = () => {}) {
   const numbered = findings
-    .toSorted((a, b) => a.path.localeCompare(b.path) || a.line - b.line)
+    .toSorted(
+      (a, b) => a.path.localeCompare(b.path) || a.line - b.line || JSON.stringify(a).localeCompare(JSON.stringify(b)),
+    )
     .map((finding, i) => ({ id: i + 1, ...finding }))
   const groups = grouped(numbered)
   const verdicts = new Map()
   const errors = []
+  // The error that ended the paid work. After it no call can succeed: only saved checks apply.
+  let ended
   const system = `${policy}\n${context.rules}`
+  async function check(group, log) {
+    const task = context.checkpoints?.task('verify', group, context.look)
+    if (ended && !task?.value) return
+    const ask = { client, look: context.look, content: JSON.stringify(group), progress: log, kind: 'verify' }
+    const reply = task?.value ?? (await converse({ ...ask, system, schema }))
+    const complete = applyVerdicts(group, reply, verdicts)
+    if (task?.value) log('resumed')
+    else if (complete) task?.save(reply)
+  }
   await pool(
     groups.map((group, i) => async () => {
+      const log = (line) => progress(`check ${i + 1}/${groups.length} ${line}`)
       try {
-        const reply = await converse({
-          client,
-          look: context.look,
-          content: JSON.stringify(group),
-          progress: (line) => progress(`check ${i + 1}/${groups.length} ${line}`),
-          kind: 'verify',
-          system,
-          schema,
-        })
-        for (const verdict of reply.verdicts) verdicts.set(verdict.id, verdict)
+        await check(group, log)
       } catch (error) {
         errors.push(error.message)
-        progress(`check ${i + 1}/${groups.length} failed: ${error.message}`)
+        if (error.stop) ended ??= error
+        log(`failed: ${error.message}`)
       }
     }),
   )
-  return { errors, findings: numbered.map(({ id, ...finding }) => settle(finding, verdicts.get(id))) }
+  return {
+    errors,
+    // What the provider answered, when that ended the checks. The spending limit is the client's to report.
+    stopped: ended && ended.reason !== 'budget' ? ended.message : '',
+    findings: numbered.map(({ id, ...finding }) => settle(finding, verdicts.get(id))),
+  }
 }

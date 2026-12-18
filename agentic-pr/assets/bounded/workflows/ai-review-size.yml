@@ -1,0 +1,41 @@
+name: AI review size
+# What the AI review of this pull request would cover, on every push and on drafts: batches,
+# the size of the whole-change pass and what it cannot read. No credential and no model call.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-review-size-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review-size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The merge commit and its parents: the base branch first, this pull request's head second.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Size the full change without model calls
+        run: |
+          BASE_SHA=$(git rev-parse --verify HEAD^1) && HEAD_SHA=$(git rev-parse --verify HEAD^2)
+          MERGE_SHA=$(git rev-parse HEAD)
+          export BASE_SHA HEAD_SHA MERGE_SHA
+          node .github/ai-review/size.mjs
+      - name: Test the reviewer when a pull request changes it
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- .github/ai-review .github/workflows/ai-review.yml \
+            .github/workflows/ai-review-size.yml; then
+            echo "The reviewer is unchanged."
+          else
+            node --test .github/ai-review/*.test.mjs
+          fi

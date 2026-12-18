@@ -17,21 +17,28 @@ GitHub runs the workflow the skill writes on its own; it needs neither installat
 
 ## Choose how reviews are paid for
 
-| | Claude plan (OAuth) | Ultra's API credit |
-| --- | --- | --- |
-| Spends | The plan's regular usage limits, shared with your own Claude use | The $200 of API credits Ultra includes each month |
-| Connect with | `claude setup-token`, saved as the secret `CLAUDE_CODE_OAUTH_TOKEN` | The credit linked to a Console organization, and an API key from it saved as `ANTHROPIC_API_KEY` |
-| Reviewer installed | [Claude Code](references/setup.md#2-connect-claude) | [Bounded API](references/bounded.md#pay-with-ultras-monthly-credit) |
-| When it runs out | Reviews fail until the limit resets | Reviews stop until the next billing cycle, unless you buy credits |
+`/agentic-pr` asks this first, then installs the matching reviewer and gives you the steps.
 
-Tell `/agentic-pr` which one you want, and it installs the matching reviewer and gives you the
-steps. The two do not mix: Anthropic does not let the credit pay for the Claude Code reviewer.
+| Credential | Spends | Reviewer |
+| --- | --- | --- |
+| Anthropic API key | Purchased credits, or the monthly API credits of a Max or Ultra plan | [Bounded API](references/bounded.md#anthropic-api-key) |
+| Claude plan token (`claude setup-token`) | The plan's usage limits, shared with your own Claude use | [Claude Code](references/setup.md#2-connect-claude) alone, [Bounded API](references/bounded.md#claude-plan-token) beside other credentials |
+| OpenAI API key | Purchased credits, or the monthly API credits of a ChatGPT Pro or Business plan. Reviews run on GPT | [Bounded API](references/bounded.md#openai-api-key) |
+| OpenRouter key | OpenRouter credits, for the same Claude models | [Bounded API](references/bounded.md#openrouter-key) |
+
+The bounded API reviewer takes [several at once](references/bounded.md#several-credentials),
+two keys of one kind included. Each backs up the others when one runs out of credit or hits a
+limit, and the work already done is kept. With failover the first is used until it fails; with
+rotation each review starts on the next one. Anthropic does not let a plan's monthly API credit
+pay for the Claude Code reviewer.
 
 ## The two reviewers
 
-The [bounded API reviewer](references/bounded.md) reviews in parallel batches, checks each finding
-against the whole repository before posting it, and after a push reviews only what changed.
-The [Claude Code reviewer](references/setup.md) supports OAuth and the optional RGC
-checker. Both post a short PR summary and at most ten major and blocker comments. The $12
-budget applies to each run, including a new run after a push. [Running the review](references/running.md)
-covers drafts, reruns, failed reviews and updates.
+The [bounded API reviewer](references/bounded.md) reviews in parallel batches, the riskiest
+files first, checks each finding against the whole repository before posting it, and after a
+push reviews only what changed. Its limit follows the size of the change, $5 to $25 a run, and a
+review that stops at it continues from saved work. Only the people named in its workflow start a
+paid review; everyone else opens drafts. The [Claude Code reviewer](references/setup.md)
+supports OAuth and the optional RGC checker, with a $12 budget per run. Both post a short PR
+summary and at most ten major and blocker comments, and a push starts a new run.
+[Running the review](references/running.md) covers drafts, reruns, failed reviews and updates.

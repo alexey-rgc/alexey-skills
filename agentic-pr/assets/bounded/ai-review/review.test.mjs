@@ -4,10 +4,11 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { capped, limit, resume, sized } from './budget.mjs'
 import { answer, assemble, reviewer } from './claude.mjs'
 import { lookup } from './explore.mjs'
 import { conclude, detail, readRecord, record, select, summary } from './format.mjs'
-import { changedSince, changes, manifest } from './git.mjs'
+import { arrivals, blobs, changedSince, changes, manifest } from './git.mjs'
 import { batches, plan, review } from './review.mjs'
 import { verify } from './verify.mjs'
 
@@ -23,6 +24,9 @@ const finding = {
 }
 const reply = (value) => ({ stop_reason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(value) }] })
 const context = { rules: 'rules', look: () => 'text' }
+const budgetUSD = 20
+// No test may reach the provider: the ones about its refusals replace this.
+globalThis.fetch = async () => assert.fail('A test reached the network')
 const isWhole = (content) => content.startsWith('This is the whole change')
 const unitsOf = (content) => JSON.parse(content.slice(content.indexOf('\n[') + 1))
 /** A model that checks every unit, unless `batch` or `whole` answer otherwise. */
@@ -88,6 +92,71 @@ test('every path is planned once: batch, whole change, skipped or unsupported', 
   assert.deepEqual(result.whole.tests, ['packages/db/tests/unit/test_data.py'])
 })
 
+test('the riskiest files are batched first and tests last, each test beside its code', () => {
+  const paths = [
+    'notes.txt',
+    'apps/cli/tests/unit/test_alone.py',
+    'packages/db/tests/unit/test_data.py',
+    'config/stages/a.yaml',
+    'packages/db/python/data.py',
+    'supabase/migrations/1.sql',
+  ]
+  const { work } = plan(paths.map((path) => ({ path, patch: '+x' })))
+  assert.deepEqual(
+    work.flat().map((unit) => unit.path),
+    [
+      'supabase/migrations/1.sql',
+      'config/stages/a.yaml',
+      'packages/db/tests/unit/test_data.py',
+      'packages/db/python/data.py',
+      'notes.txt',
+      'apps/cli/tests/unit/test_alone.py',
+    ],
+  )
+})
+
+test('a file reviewed in a merged part gets no batch, and the whole-change pass still reads it', async () => {
+  const input = ['a.py', 'b.py', 'c.md'].map((path) => ({ path, patch: '+x' }))
+  const planned = plan(input, new Set(['a.py', 'c.md']))
+  assert.deepEqual(
+    planned.work.flat().map((unit) => unit.path),
+    ['b.py'],
+  )
+  assert.deepEqual(
+    planned.covered.map((file) => file.path),
+    ['a.py'],
+  )
+  assert.deepEqual(
+    planned.whole.changes.map((file) => file.path),
+    ['a.py', 'b.py', 'c.md'],
+  )
+  const result = await review(input, fake(), { ...context, elsewhere: new Set(['a.py']) })
+  assert.deepEqual([result.covered, result.missing], [['a.py'], []])
+})
+
+test('the spending limit stops the batches and leaves the whole-change pass running', async () => {
+  let batches = 0
+  const batch = (units) => {
+    if (++batches > 1) throw Object.assign(Error('Run budget exhausted'), { stop: true, reason: 'budget' })
+    return { checked: units.map((u) => u.id), findings: [] }
+  }
+  const result = await review(files, fake({ batch }), context)
+  assert.equal(result.whole, true)
+  assert.equal(result.stopped, '')
+  assert.equal(result.missing.length, 71)
+  assert.deepEqual([...new Set(result.errors)], ['Run budget exhausted'])
+})
+
+test('a provider that refuses the key or the credit ends the batches and the whole-change pass', async () => {
+  const refuse = () => {
+    throw Object.assign(Error('Anthropic: no credit is left'), { stop: true, reason: 'credit' })
+  }
+  const result = await review(files, fake({ batch: refuse, whole: refuse }), context)
+  assert.equal(result.stopped, 'Anthropic: no credit is left')
+  assert.equal(result.whole, false)
+  assert.equal(result.missing.length, 83)
+})
+
 test('a failed whole-change pass leaves the documents unreviewed and the review incomplete', async () => {
   const whole = async () => {
     throw Error('timeout')
@@ -120,7 +189,7 @@ const asks = (...inputs) => ({
 
 test('every reviewing call can look up the whole repository, at high effort, and is told to trace impact', async () => {
   const bodies = []
-  const client = reviewer(async (body) => {
+  const send = async (body) => {
     bodies.push(structuredClone(body))
     const first = body.messages.length === 1
     const ids = isWhole(body.messages[0].content) ? [] : [1]
@@ -128,7 +197,8 @@ test('every reviewing call can look up the whole repository, at high effort, and
       ...(first ? asks({ pattern: 'file0', paths: '.' }) : reply({ checked: ids, findings: [] })),
       usage: { input_tokens: 1, output_tokens: 1 },
     }
-  })
+  }
+  const client = reviewer({ budgetUSD, send })
   const looked = []
   const look = (call) => looked.push(call.input.pattern) && 'caller.py:9:file0()'
   const result = await review(files.slice(0, 1), client, { rules: 'rules', look })
@@ -185,24 +255,112 @@ test('eight calls run at once, never more', async () => {
 const usage = { input_tokens: 100_000, output_tokens: 100 }
 const call = (kind = 'review') => ({ kind, system: 'rules', schema: {}, messages: [{ role: 'user', content: 'x' }] })
 
+const millions = (input) => ({ ...reply({}), usage: { input_tokens: input * 1_000_000, output_tokens: 0 } })
+
 test('the budget stops a run before the call that would pass it', async () => {
   let sent = 0
-  const client = reviewer(async () => {
+  const send = async () => {
     sent++
-    return { ...reply({}), usage: { input_tokens: 2_900_000, output_tokens: 0 } }
-  })
-  await client.ask(call())
-  await assert.rejects(client.ask({ ...call(), system: 'x'.repeat(100_000) }), /budget/)
+    return millions(4.9)
+  }
+  const client = reviewer({ budgetUSD, send })
+  await client.ask(call('verify'))
+  assert.equal(client.metrics().limited, false)
+  await assert.rejects(client.ask({ ...call('verify'), system: 'x'.repeat(100_000) }), { reason: 'budget', stop: true })
   assert.equal(sent, 1)
-  assert.equal(client.metrics().reportedUSD, 11.6)
+  assert.deepEqual(
+    { ...client.metrics(), reservedUSD: 0 },
+    {
+      calls: 1,
+      limited: true,
+      reservedUSD: 0,
+      reportedUSD: 19.6,
+      planUSD: 0,
+      ran: ['API key (claude-opus-5-5)'],
+      switched: [],
+      exhausted: false,
+    },
+  )
+})
+
+test('the batches leave a quarter of the limit to the whole-change pass and a fifth to the checks', async () => {
+  const bills = [2.7, 0.2, 1, 0.5]
+  const client = reviewer({ budgetUSD, send: async () => millions(bills.shift()) })
+  const whole = { ...call(), part: 'whole' }
+  await client.ask(call())
+  // 10.80 of the batches' 11.00 is spent. A batch call waits for the whole-change pass, which
+  // ends having spent 0.80 of its 5.00: the batch takes its turn from the rest.
+  const batch = client.ask(call())
+  await client.ask(whole)
+  assert.equal(client.metrics().calls, 2)
+  client.finished()
+  await batch
+  // 15.60 of the 16.00 that batches and the pass share: only the checks have money left.
+  await assert.rejects(client.ask(call()), /budget/)
+  await assert.rejects(client.ask(whole), /budget/)
+  await client.ask(call('verify'))
+  assert.equal(client.metrics().reportedUSD, 17.6)
+})
+
+test('a batch call that still finds no room after the whole-change pass ended stops for the limit', async () => {
+  const client = reviewer({ budgetUSD, send: async () => millions(3.9) })
+  await client.ask(call())
+  client.finished()
+  await assert.rejects(client.ask(call()), { reason: 'budget' })
+  assert.equal(client.metrics().limited, true)
+})
+
+test('a model is billed at its own price, and one without a price cannot be used', async () => {
+  const sonnet = reviewer({ budgetUSD, model: 'claude-sonnet-5-5', send: async () => millions(1) })
+  await sonnet.ask(call())
+  assert.equal(sonnet.metrics().reportedUSD, 2)
+  assert.throws(() => reviewer({ budgetUSD, model: 'unknown' }), /price/)
+  assert.throws(() => reviewer({}), /limit/)
+})
+
+test('concurrent callers cannot both take the last reservation', async () => {
+  const client = reviewer({ budgetUSD, send: async () => ({ usage: { input_tokens: 10, output_tokens: 32_768 } }) })
+  for (let i = 0; i < 29; i++) await client.ask(call('verify'))
+  const pair = await Promise.allSettled([client.ask(call('verify')), client.ask(call('verify'))])
+  assert.deepEqual(pair.map((r) => r.status).sort(), ['fulfilled', 'rejected'])
+  assert.match(pair.find((r) => r.status === 'rejected').reason.message, /budget/)
+  assert.equal(client.metrics().calls, 30)
+  assert.ok(client.metrics().reportedUSD <= budgetUSD)
+})
+
+test('a refusal says why: credit, a spend cap and a bad key end the run, a bad request only its call', async (t) => {
+  const answers = []
+  const fetched = t.mock.method(globalThis, 'fetch', async () => {
+    const [status, error] = answers.shift()
+    return new Response(JSON.stringify({ type: 'error', error }), { status })
+  })
+  const failure = async (status, error) => {
+    answers.push([status, error])
+    return client.ask(call('verify')).then(assert.fail, (caught) => caught)
+  }
+  const client = reviewer({ budgetUSD })
+  const credit = await failure(402, { type: 'billing_error', message: 'Your credit balance is too low' })
+  assert.deepEqual([credit.message, credit.reason, credit.stop], ['Anthropic: no credit is left', 'credit', true])
+  const cap = { type: 'rate_limit_error', message: 'x', details: { error_code: 'enforced_spend_limit_reached' } }
+  assert.equal((await failure(429, cap)).reason, 'limit')
+  const key = await failure(401, { type: 'authentication_error', message: 'invalid x-api-key' })
+  assert.deepEqual([key.message, key.reason], ['Anthropic: the API key was refused (authentication_error)', 'auth'])
+  const long = await failure(400, { type: 'invalid_request_error', message: `prompt is too long: ${'9'.repeat(500)}` })
+  assert.equal(long.stop, undefined)
+  assert.match(long.message, /^Anthropic HTTP 400 invalid_request_error: prompt is too long: 9+$/)
+  assert.ok(long.message.length < 220)
+  // None of them was sent a second time, and no refused call was billed.
+  assert.equal(fetched.mock.callCount(), 4)
+  assert.equal(client.metrics().reportedUSD, 0)
 })
 
 test('a lost reply keeps its reservation and cached tokens are priced as such', async () => {
   let calls = 0
-  const client = reviewer(async () => {
+  const client = reviewer({ budgetUSD, send })
+  async function send() {
     if (++calls === 2) throw Error('lost')
     return { ...reply({}), usage: { ...usage, cache_creation_input_tokens: 10_000, cache_read_input_tokens: 10_000 } }
-  })
+  }
   await client.ask(call())
   assert.equal(client.metrics().reportedUSD, 0.454)
   assert.equal(client.metrics().reservedUSD, 0.454)
@@ -213,7 +371,7 @@ test('a lost reply keeps its reservation and cached tokens are priced as such', 
 test('calls wait for the cache until the first reply of their kind begins', async () => {
   const order = []
   let begin
-  const client = reviewer(async (_, started) => {
+  const send = async (_, started) => {
     order.push(started ? 'first' : 'later')
     if (started)
       await new Promise((resolve) => {
@@ -223,7 +381,8 @@ test('calls wait for the cache until the first reply of their kind begins', asyn
         }
       })
     return { ...reply({}), usage }
-  })
+  }
+  const client = reviewer({ budgetUSD, send })
   const all = [client.ask(call()), client.ask(call()), client.ask(call())]
   await new Promise((resolve) => setTimeout(resolve, 5))
   assert.deepEqual(order, ['first'])
@@ -364,6 +523,61 @@ test('a posted review escapes markup and mentions, and says what was dropped', (
   assert.doesNotMatch(body, /<tag>|@user/)
 })
 
+test('a posted review names the model, the limit and its source, and how to go on after a stop', () => {
+  const report = {
+    title: 'incomplete',
+    head: 'abc',
+    scope: 'all 2 files',
+    url: 'https://example.org',
+    missing: [],
+    errors: [],
+    findings: [],
+    reused: { batch: 1, partial: 0, whole: 0, verify: 0 },
+    model: 'claude-opus-5-5',
+    reportedUSD: 6.5,
+    budgetUSD: 7,
+    budgetSource: limit(3).source,
+    covered: ['a.py', 'b.py'],
+    parts: [12, 14],
+    complete: false,
+  }
+  const limited = summary({ ...report, limited: true, next: resume(9, 7, true) }, [])
+  assert.match(
+    limited,
+    /Model `claude-opus-5-5`\. Reported cost \$6\.50 of this run's estimated \$7 limit \(4 \+ 1 × 3 batches/,
+  )
+  assert.match(limited, /2 files had the detailed pass in #12, #14/)
+  assert.match(limited, /\*\*Stopped at the spending limit\.\*\* .*label `review-budget:14`.*-f pr=9 -f budget=14`/)
+  const refused = summary({ ...report, stopped: 'Anthropic: <no> credit', next: resume(9, 7, false) }, [])
+  assert.match(refused, /\*\*Stopped: Anthropic: &lt;no&gt; credit\.\*\* .*`gh workflow run ai-review\.yml -f pr=9`\./)
+  assert.doesNotMatch(refused, /review-budget/)
+  const gap = summary({ ...report, next: resume(9, 7, false) }, [])
+  assert.match(gap, /\n\nThe next run reuses the saved work/)
+  assert.doesNotMatch(summary({ ...report, complete: true, next: '' }, []), /next run|Stopped/)
+})
+
+test('the limit follows the size of the change, a label or a manual amount, under a ceiling', () => {
+  assert.deepEqual([sized(1), sized(3), sized(21), sized(400)], [5, 7, 25, 25])
+  assert.deepEqual([capped(21), capped(22)], [false, true])
+  assert.equal(limit(3, { label: '40' }).usd, 40)
+  assert.deepEqual(limit(3, { label: '40', input: '3' }), { usd: 3, source: 'manual run' })
+  assert.deepEqual(limit(3, { label: '80' }), { usd: 50, source: 'review-budget label, lowered to the ceiling' })
+  for (const asked of ['0', '-5', '1.5', 'abc', '99999', '$40']) {
+    const { usd, source } = limit(3, { label: asked })
+    assert.equal(usd, 7, asked)
+    assert.match(source, /ignored/)
+    assert.doesNotMatch(source, /abc|\$/)
+  }
+  assert.match(resume(9, 50, true), /ceiling: split the change/)
+  // A review after a push covered the changed files only: a manual run would plan every file
+  // and reuse nothing, so only the re-run of the job is named.
+  const partial = [resume(9, 7, true, true), resume(9, 7, false, true), resume(9, 50, true, true)]
+  assert.match(partial[0], /label `review-budget:14` and re-run this job\. A manual run reviews every file again/)
+  assert.match(partial[1], /: re-run this job\. A manual run reviews every file again/)
+  assert.match(partial[2], /re-run this job\. The limit is already at its ceiling: split the change\. A manual run/)
+  for (const text of partial) assert.doesNotMatch(text, /gh workflow run/)
+})
+
 test('the record survives a round trip and is absent from other comments', () => {
   const state = { head: 'abc', complete: true, blockers: [finding] }
   assert.deepEqual(readRecord(`text\n\n${record(state)}`), state)
@@ -385,6 +599,7 @@ test('git: merge parents, scope after a push, and read-only lookups', () => {
     const start = commit({ 'a.py': 'a = 1\n', 'b.py': 'b = 1\n', 'c.py': 'c = 1\n' })
     const first = commit({ 'a.py': 'a = 2\n', 'b.py': 'b = 2\n' })
     const second = commit({ 'b.py': 'b = 3\n' })
+    const reverted = commit({ 'b.py': 'b = 1\n' })
     run('checkout', '-q', start)
     const main = commit({ 'c.py': 'c = 9\n' })
     process.chdir(folder)
@@ -399,26 +614,52 @@ test('git: merge parents, scope after a push, and read-only lookups', () => {
       ['b.py'],
     )
     assert.deepEqual(changedSince(files, main, second), [])
+    const remaining = changes(main, run('merge-tree', '--write-tree', main, reverted))
+    assert.deepEqual(
+      remaining.map((f) => f.path),
+      ['a.py'],
+    )
+    assert.equal(changedSince(remaining, main, second), null)
     assert.equal(changedSince(files, main, 'f'.repeat(40)), null)
     assert.throws(() => manifest('wrong', main, 'other'), /Stale merge/)
+    assert.deepEqual([...blobs(tree).keys()], ['a.py', 'b.py', 'c.py'])
+    assert.equal(blobs(tree).get('b.py'), run('rev-parse', `${second}:b.py`))
     assert.equal(lookup(tree, { name: 'read_file', input: { path: 'b.py', first: 1, last: 1 } }), '1\tb = 3')
     assert.equal(lookup(tree, { name: 'search', input: { pattern: 'b = [0-9]', paths: '.' } }), 'b.py:1:b = 3')
     assert.equal(lookup(tree, { name: 'search', input: { pattern: 'absent', paths: '.' } }), 'No match.')
     assert.match(lookup(tree, { name: 'read_file', input: { path: '../x', first: 1, last: 1 } }), /not readable/)
+
+    // A phase branch: a part merged with a merge commit, a direct push, then a squashed part.
+    // What brought a file's changes onto the branch is the merge, never the part's own commits.
+    const author = ['-c', 'user.name=t', '-c', 'user.email=t@localhost']
+    run('checkout', '-q', '-b', 'phase', start)
+    run('checkout', '-q', '-b', 'part')
+    const partHead = commit({ 'a.py': 'a = 5\n' })
+    run('checkout', '-q', 'phase')
+    run(...author, 'merge', '-q', '--no-ff', '-m', 'part', 'part')
+    const merged = run('rev-parse', 'HEAD')
+    const direct = commit({ 'b.py': 'b = 7\n' })
+    const squashed = commit({ 'b.py': 'b = 8\n', 'c.py': 'c = 2\n' })
+    assert.notEqual(merged, partHead)
+    assert.deepEqual(arrivals(main, squashed, 'a.py'), [merged])
+    assert.deepEqual(arrivals(main, squashed, 'b.py'), [squashed, direct])
+    assert.deepEqual(arrivals(main, squashed, 'c.py'), [squashed])
+    assert.deepEqual(arrivals(main, squashed, 'absent.py'), [])
   } finally {
     process.chdir(home)
     rmSync(folder, { recursive: true })
   }
 })
 
-test('the workflow runs main only, and the API key reaches one step', () => {
+test('the workflow runs the code of the default branch only, for any base branch', () => {
   const workflow = readFileSync(new URL('../workflows/ai-review.yml', import.meta.url), 'utf8')
-  assert.match(workflow, /pull_request_target:/)
+  assert.match(workflow, /pull_request_target:\n {4}types:/)
   // Only the default branch, or a repository pinned by commit, is ever checked out.
   const refs = [...workflow.matchAll(/^ +ref: (\S+(?: github\.sha }})?)/gm)].map((m) => m[1])
   assert.equal(refs.filter((ref) => /^\$\{\{ github\.sha }}$/.test(ref)).length, 1)
   assert.ok(refs.every((ref) => /^(\$\{\{ github\.sha }}|[0-9a-f]{40})$/.test(ref)))
-  assert.doesNotMatch(workflow, /OAUTH_TOKEN|git (checkout|switch)/)
-  assert.equal(workflow.match(/secrets.ANTHROPIC_API_KEY/g)?.length, 1)
+  assert.doesNotMatch(workflow, /git (checkout|switch)/)
+  // Which step each credential reaches is checked in workflow.test.mjs.
+  assert.match(workflow, /npm install --global @anthropic-ai\/claude-code@\d+\.\d+\.\d+\n/)
   assert.match(workflow, /environment: ai-review/)
 })

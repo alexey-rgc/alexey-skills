@@ -8,12 +8,22 @@ For both reviewers, once one is installed. "Bounded" marks what applies to the
 - **Open every pull request as a draft.** Drafts get the ordinary checks but no AI review. Fix
   failing checks there, then mark it ready: that starts the paid review. Each later push starts
   another one and cancels the one running, and what the cancelled run spent is still billed.
+- **Who starts it.** Bounded: only the people named in `ai-review.yml`. From anyone else,
+  marking a pull request ready or pushing to it starts nothing; a named person converts it to
+  draft and marks it ready again, or starts the workflow by hand.
 - **Where the output is.** Comments on changed lines and the short summary are posted on the pull
   request by `github-actions[bot]`. Everything else is in the job summary: open the run in Actions
   and scroll below the job graph. A clean review leaves no line comments.
 - **Rerun only the review.** Bounded: `gh workflow run ai-review.yml -f pr=NUMBER`, on a pull
-  request that is not a draft; it reviews everything again. Claude Code: `gh run rerun RUN_ID`.
-  Either is a new paid run, so ask first.
+  request that is not a draft. It covers everything and reuses the saved work of the last seven
+  days that still matches, so an interrupted full review pays only for the rest. To continue a
+  review that followed a push, re-run its job instead (`gh run rerun RUN_ID`), as its summary
+  says; `-f fresh=true`
+  starts over, `-f budget=40` sets that run's limit and `-f model=` names another priced model.
+  Claude Code: `gh run rerun RUN_ID`. Either is a new paid run, so ask first.
+- **A larger change.** Bounded: the size job on every pull request says how many batches the
+  review needs and warns when the usual limit will not cover it. Split the change, or add the
+  label `review-budget:40` to the pull request before marking it ready.
 - **Is it still working?** Bounded logs a line per batch with the time, calls and dollars so far.
   Read it on the run's page: `gh run view --log` shows nothing until the job ends.
 
@@ -24,6 +34,9 @@ Investigate read-only first, and change nothing until the maintainer has seen th
 1. **Name the kind of failure.** A confirmed blocker; an incomplete review (files left out, the
    whole-change pass unfinished, a finding not checked, the budget reached); or a run that broke
    before it had a result (credential, outage, time limit). Only the first is about the code.
+   Bounded: the summary says which credential and model answered, why an incomplete review
+   stopped (the spending limit, no credit, a usage limit, a refused key) and gives the command
+   that continues it from the saved work.
 2. **Check every finding** against the merged code, its callers, its tests and the recorded
    decisions. Sort them into real, partly real, already decided and wrong. Never start fixing from
    the comment alone: in one review of 171 files none of the nine "blockers" was one, and 23 of the
